@@ -1224,8 +1224,8 @@ def publish_catalog(stage, spec, rows):
     route = stage / 'catalog' / spec['type'] / spec['id']
     entry = {key: spec[key] for key in ('type', 'id', 'name')}
     entry['name'] = COLLECTION_ROW_TITLES.get(spec['id'], spec['name'])
-    if entry['id'] == 'adult_animation' or entry['id'].partition('_')[0] in COLLECTION_NETWORKS or spec['group'] in BROWSE_GROUPS:
-        entry['showInHome'] = False
+    # Keep every catalog addressable from collections, but off the default Home.
+    entry['showInHome'] = False
     if spec['group'] in BROWSE_GROUPS:
         entry['extra'] = [{'name': 'skip', 'isRequired': False}]
         for offset in range(BROWSE_PAGE_SIZE, len(rows), BROWSE_PAGE_SIZE):
@@ -1400,13 +1400,6 @@ def main():
                 ) from None
         if not active:
             raise SystemExit('No catalogs could be populated; keeping previous website untouched')
-        # Reorder only Home-visible catalog slots; collection slots stay intact.
-        home_order = ["new_episodes_week","airing_now","new_series_premieres","returning_seasons","oscar_winners","cinema_classics","franchises","hidden_gems","golden_bafta","emmy_winners","cannes_winners","science_nature","documentary_movies","documentary_series","true_crime","food_travel","reality_competition","family_movie_night","new_for_kids","animated_movies","kids_6_9","learning_nature","preschool"]
-        home_rank = {catalog_id: i for i, catalog_id in enumerate(home_order)}
-        home_slots = [i for i, entry in enumerate(active) if entry['id'] in home_rank]
-        home_entries = sorted((active[i] for i in home_slots), key=lambda entry: home_rank[entry['id']])
-        for i, entry in zip(home_slots, home_entries):
-            active[i] = entry
         manifest={'id':'com.mynuvio.buildn1','version':ADDON_VERSION,'name':'My Nuvio · Build N1',
           'description':'Personal discovery catalogs. Genuine Netflix weekly positions, TMDB classifications, verified-only exclusives. No playback or subtitle streams. BetterPosters remains separate.',
           'types':['movie','series'],'resources':['catalog'],
