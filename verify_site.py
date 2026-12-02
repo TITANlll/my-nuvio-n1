@@ -2,6 +2,7 @@
 import json
 import sys
 import argparse
+from weekly_trakt import IDS as WEEKLY_IDS
 from urllib.parse import quote
 from urllib.request import urlopen
 from browse_catalogs import BROWSE_GROUPS, BROWSE_PAGE_SIZE
@@ -82,12 +83,14 @@ def verify(base, expected_version=None):
         }
         if paginated != browse_totals.keys():
             raise ValueError('Unexpected pagination scope')
+    if expected_version == '1.10.13' and {c['id'] for c in catalogs if c.get('showInHome') is True} != WEEKLY_IDS:
+        raise ValueError('Expected exactly two weekly Home catalogs')
     seen = set()
     collection_routes = {}
     for catalog in catalogs:
         key = (catalog['type'], catalog['id'])
         network = collection_network(catalog['id'])
-        collection_only = network in COLLECTION_NETWORKS or key in browse_totals
+        collection_only = catalog['id'] not in WEEKLY_IDS
         if collection_only and catalog.get('showInHome') is not False:
             raise ValueError('Network catalog still appears on Home')
         if not collection_only and catalog.get('showInHome') is False:

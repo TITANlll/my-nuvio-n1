@@ -33,6 +33,7 @@ from shahid_home_rows import build_shahid_home_rows
 from netflix_home_rows import build_netflix_home_rows, build_netflix_release_rows
 from netflix_public_rows import build_public_netflix_rows
 import turkish_rows
+import weekly_trakt
 from netflix_everything import style_netflix_catalog, top_today_poster_url
 from netflix_sources import (NetflixTitle, VERIFIED_IMDB, parse_saudi_chart,
                              parse_saudi_genre_rows)
@@ -55,7 +56,8 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.12'
+ADDON_VERSION = '1.10.13'
+TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
 MDBLIST_API_KEY = os.getenv('MDBLIST_API_KEY', '').strip()
 AWARDS_LIMIT = 30
@@ -135,7 +137,7 @@ def catalog_plan():
     for row in original:
         plan.append(row)
         plan.extend(after.get(row['id'], []))
-    return plan + turkish_rows.definitions() + build_browse_catalogs(labels, TODAY)
+    return (weekly_trakt.DEFINITIONS if TRAKT_CLIENT_ID else []) + plan + turkish_rows.definitions() + build_browse_catalogs(labels, TODAY)
 
 
 def fetch(url, *, headers=None, retries=3, timeout=40):
@@ -1020,6 +1022,8 @@ def fetch_mdblist_cinema(spec):
 
 def catalog(spec, netflix=None):
     mode=spec['mode']
+    if mode == 'trakt_weekly':
+        return weekly_trakt.chart(spec, TODAY, TRAKT_CLIENT_ID, fetch, tmdb, preview)
     if spec.get('group') == 'Awards & Collections' and spec['id'] in MDBLIST_CINEMA_SOURCES:
         rows = fetch_mdblist_cinema(spec)
         if len(rows) >= 10:
@@ -1225,7 +1229,7 @@ def publish_catalog(stage, spec, rows):
     entry = {key: spec[key] for key in ('type', 'id', 'name')}
     entry['name'] = COLLECTION_ROW_TITLES.get(spec['id'], spec['name'])
     # Keep every catalog addressable from collections, but off the default Home.
-    entry['showInHome'] = False
+    entry['showInHome'] = spec['id'] in weekly_trakt.IDS
     if spec['group'] in BROWSE_GROUPS:
         entry['extra'] = [{'name': 'skip', 'isRequired': False}]
         for offset in range(BROWSE_PAGE_SIZE, len(rows), BROWSE_PAGE_SIZE):

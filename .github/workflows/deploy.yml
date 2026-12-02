@@ -50,8 +50,11 @@ jobs:
           TMDB_BEARER_TOKEN: ${{ secrets.TMDB_BEARER_TOKEN }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           MDBLIST_API_KEY: ${{ secrets.MDBLIST_API_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
           PAGE_URL: ${{ steps.pages.outputs.base_url }}
-        run: python generate.py
+        run: |
+          test -n "$TRAKT_CLIENT_ID" || { echo 'Missing TRAKT_CLIENT_ID repository secret'; exit 1; }
+          python generate.py
       - name: Select Pages artifact for this build attempt
         id: artifact_name
         run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
