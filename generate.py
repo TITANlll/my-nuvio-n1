@@ -55,7 +55,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.11'
+ADDON_VERSION = '1.10.12'
 MDBLIST_AWARDS_LIMIT = 100
 MDBLIST_API_KEY = os.getenv('MDBLIST_API_KEY', '').strip()
 AWARDS_LIMIT = 30
@@ -1224,8 +1224,8 @@ def publish_catalog(stage, spec, rows):
     route = stage / 'catalog' / spec['type'] / spec['id']
     entry = {key: spec[key] for key in ('type', 'id', 'name')}
     entry['name'] = COLLECTION_ROW_TITLES.get(spec['id'], spec['name'])
-    if entry['id'].partition('_')[0] in COLLECTION_NETWORKS or spec['group'] in BROWSE_GROUPS:
-        entry['showInHome'] = False
+    # Keep every catalog addressable from collections, but off the default Home.
+    entry['showInHome'] = False
     if spec['group'] in BROWSE_GROUPS:
         entry['extra'] = [{'name': 'skip', 'isRequired': False}]
         for offset in range(BROWSE_PAGE_SIZE, len(rows), BROWSE_PAGE_SIZE):
