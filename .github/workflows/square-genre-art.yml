@@ -19,57 +19,102 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install Pillow
-      - name: Reframe existing artwork without distortion
+      - run: python -m pip install Pillow numpy opencv-python-headless
+      - name: Reframe original photos and center one title
         shell: bash
         run: |
           python - <<'PY'
           import io, json, pathlib, urllib.request
-          from PIL import Image, ImageOps, ImageFilter, ImageEnhance
+          import cv2, numpy as np
+          from PIL import Image, ImageOps, ImageDraw, ImageFont, ImageFilter
           preset = pathlib.Path('nuvio-genres-moods.json')
           collections = json.loads(preset.read_text(encoding='utf-8'))
           folders = [f for c in collections if c['id'] == 'collections.my-nuvio-genre-covers' for f in c['folders']]
           assert len(folders) == 17 and all(f['tileShape'] == 'SQUARE' for f in folders)
-          root = pathlib.Path('artwork/genres-square-v1')
+          root = pathlib.Path('artwork/genres-square-v2')
           root.mkdir(parents=True, exist_ok=True)
           aliases = {'mystery': 'whodunits', 'western': 'westerns', 'war': 'war-stories', 'family-kids': 'family-movie-night'}
+          # Original embedded lettering, as inspected in the existing artwork.
+          original_titles = {'mystery': 'Whodunits', 'western': 'Westerns', 'war': 'War Stories', 'family-kids': 'Family Movie Night'}
+          # Right edge of the title region, measured on the 600px-wide source.
+          edges = {'action':235,'comedy':295,'romance':322,'horror':236,'mystery':366,'thriller':250,'sci-fi':218,'fantasy':278,'adventure':348,'drama':241,'crime':223,'music':224,'western':323,'war':380,'documentary':443,'animation':345,'family-kids':395}
+          anchors = {'action':.69,'comedy':.73,'romance':.59,'horror':.51,'mystery':.50,'thriller':.55,'sci-fi':.58,'fantasy':.63,'adventure':.52,'drama':.50,'crime':.50,'music':.48,'western':.50,'war':.57,'documentary':.65,'animation':.50,'family-kids':.50}
           original_base = 'https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/'
           new_base = 'https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/'
+          font_path = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+          assert pathlib.Path(font_path).is_file()
           for folder in folders:
               key = folder['id'].removeprefix('collections.my-nuvio-genre-')
               slug = aliases.get(key, key)
               url = original_base + slug + '/' + slug + '-landscape.png'
-              if folder['coverImageUrl'].startswith(original_base):
-                  assert folder['coverImageUrl'] == url
-              else:
-                  assert folder['coverImageUrl'].startswith(new_base + str(root) + '/')
-              request = urllib.request.Request(url, headers={'User-Agent': 'N1-square-artwork/1.0'})
+              request = urllib.request.Request(url, headers={'User-Agent': 'N1-square-artwork/2.0'})
               with urllib.request.urlopen(request, timeout=25) as response:
                   data = response.read(15_000_001)
               assert len(data) <= 15_000_000
               with Image.open(io.BytesIO(data)) as original:
                   src = ImageOps.exif_transpose(original).convert('RGB')
-              # Background is a softened color-matched extension; foreground is
-              # the entire original image scaled uniformly, never stretched.
-              bg = ImageOps.fit(src, (600, 600), method=Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(25))
-              bg = ImageEnhance.Brightness(bg).enhance(0.48)
-              fg = ImageOps.contain(src, (600, 600), method=Image.Resampling.LANCZOS)
-              bg.paste(fg, ((600 - fg.width)//2, (600 - fg.height)//2))
+              # Resize uniformly to a working canvas. Never stretch the source.
+              src = src.resize((1200, round(src.height * 1200 / src.width)), Image.Resampling.LANCZOS)
+              arr = np.array(src)
+              h, w = arr.shape[:2]
+              # White title glyphs are confined to the measured bottom-left area.
+              x0, x1 = round(w*36/600), round(w*edges[key]/600)
+              y0 = round(h*(.49 if key == 'family-kids' else .69))
+              y1 = round(h*.92)
+              region = arr[y0:y1,x0:x1]
+              lo = region.min(axis=2).astype(np.int16)
+              hi = region.max(axis=2).astype(np.int16)
+              glyphs = ((lo >= 180) & ((hi-lo) <= 58)).astype(np.uint8)*255
+              mask = np.zeros((h,w), np.uint8)
+              mask[y0:y1,x0:x1] = glyphs
+              assert np.count_nonzero(mask) > 150, key
+              mask = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(9,9)))
+              clean = Image.fromarray(cv2.inpaint(arr, mask, 7, cv2.INPAINT_TELEA))
+              # Full-bleed square crop with a per-cover subject-aware anchor.
+              # The crop can trim side detail; it preserves the photo proportions.
+              square = ImageOps.fit(clean, (600,600), method=Image.Resampling.LANCZOS, centering=(anchors[key],.5)).convert('RGBA')
+              # Soft central contrast gradient, no opaque bars.
+              yy, xx = np.mgrid[0:600,0:600]
+              alpha = (105*np.exp(-((yy-300)/112)**2)*np.exp(-((xx-300)/330)**4)).astype(np.uint8)
+              overlay = Image.new('RGBA',(600,600),(0,0,0,0))
+              overlay.putalpha(Image.fromarray(alpha))
+              square = Image.alpha_composite(square,overlay)
+              title = original_titles.get(key, folder['title'])
+              # Preserve original wording; wrap the longest original label.
+              if key == 'family-kids':
+                  title = 'Family\nMovie Night'
+              font_size = 66
+              draw = ImageDraw.Draw(square)
+              while True:
+                  font = ImageFont.truetype(font_path,font_size)
+                  b = draw.multiline_textbbox((0,0),title,font=font,spacing=4,align='center',stroke_width=0)
+                  if b[2]-b[0] <= 530 or font_size <= 42:
+                      break
+                  font_size -= 1
+              x = (600-(b[2]-b[0]))/2-b[0]
+              y = (600-(b[3]-b[1]))/2-b[1]
+              shadow = Image.new('RGBA',(600,600),(0,0,0,0))
+              ImageDraw.Draw(shadow).multiline_text((x,y+3),title,font=font,fill=(0,0,0,190),spacing=4,align='center',stroke_width=2)
+              square = Image.alpha_composite(square,shadow.filter(ImageFilter.GaussianBlur(4)))
+              ImageDraw.Draw(square).multiline_text((x,y),title,font=font,fill='white',spacing=4,align='center')
               path = root / (key + '.webp')
-              bg.save(path, 'WEBP', quality=88, method=6)
+              square.convert('RGB').save(path,'WEBP',quality=88,method=6)
               with Image.open(path) as check:
-                  assert check.size == (600, 600)
+                  assert check.size == (600,600)
                   check.verify()
               folder['coverImageUrl'] = new_base + path.as_posix()
-              print(key, path.stat().st_size)
+              folder['hideTitle'] = True
+              print(key,path.stat().st_size)
           assert len(list(root.glob('*.webp'))) == 17
-          preset.write_text(json.dumps(collections, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+          assert all(f['hideTitle'] is True for f in folders)
+          assert sum(len(f['catalogSources']) for f in folders) == 34
+          preset.write_text(json.dumps(collections,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           PY
       - name: Commit covers and matching collection preset
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add artwork/genres-square-v1 nuvio-genres-moods.json
+          git add artwork/genres-square-v2 nuvio-genres-moods.json
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Reframe original genre covers as native square WebP artwork"
+          git commit -m "Center original genre titles on full-bleed square covers and hide duplicate labels"
           git push origin HEAD:main
