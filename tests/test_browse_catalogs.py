@@ -21,15 +21,14 @@ class BrowseCatalogTests(unittest.TestCase):
         self.rows = build_browse_catalogs(self.labels, self.today)
 
     def test_each_saved_label_has_unique_movie_and_series_routes(self):
-        self.assertEqual(len(self.labels['Genres']), 14)
-        self.assertEqual(len(self.labels['Moods']), 8)
-        self.assertEqual(len(self.rows), 44)
-        self.assertEqual(len({(row['type'], row['id']) for row in self.rows}), 44)
-        self.assertEqual(len({row['id'] for row in self.rows}), 44)
+        self.assertEqual(len(self.labels['Genres']), 17)
+        self.assertNotIn('Moods', self.labels)
+        self.assertEqual(len(self.rows), 34)
+        self.assertEqual(len({(row['type'], row['id']) for row in self.rows}), 34)
+        self.assertEqual(len({row['id'] for row in self.rows}), 34)
         actual = Counter((row['group'], row['browse_label'], row['type']) for row in self.rows)
-        expected = Counter((group, label, kind)
-                           for group in ('Genres', 'Moods')
-                           for label in self.labels[group]
+        expected = Counter(('Genres', label, kind)
+                           for label in self.labels['Genres']
                            for kind in ('movie', 'series'))
         self.assertEqual(actual, expected)
 
@@ -44,8 +43,8 @@ class BrowseCatalogTests(unittest.TestCase):
         self.assertEqual(len(retained), 58)
         self.assertEqual({(row['type'], row['id']): row for row in retained}, original_by_route)
         self.assertEqual(g.ALL, frozen)
-        self.assertEqual(len(planned), 139)
-        self.assertEqual(len({(row['type'], row['id']) for row in planned}), 139)
+        self.assertEqual(len(planned), 129)
+        self.assertEqual(len({(row['type'], row['id']) for row in planned}), 129)
         self.assertEqual([row['group'] for row in planned[:10]], ['BetterPosters Discovery'] * 10)
         # The saved N1 order is retained after moving only BetterPosters first.
         self.assertEqual([row for row in retained if row['group'] != 'BetterPosters Discovery'],
@@ -68,7 +67,10 @@ class BrowseCatalogTests(unittest.TestCase):
                                        ('Sci-Fi', '878', '10765'),
                                        ('Fantasy', '14', '10765'),
                                        ('Western', '37', '37'),
-                                       ('War', '10752', '10768')]:
+                                       ('War', '10752', '10768'),
+                                       ('Documentary', '99', '99'),
+                                       ('Animation', '16', '16'),
+                                       ('Family & Kids', '10751', '10751|10762')]:
             self.assertEqual(genre_rows[label, 'movie']['params']['with_genres'], movie_id)
             self.assertEqual(genre_rows[label, 'series']['params']['with_genres'], tv_id)
 
@@ -83,18 +85,14 @@ class BrowseCatalogTests(unittest.TestCase):
         for label in missing:
             self.assertNotIn('with_genres', tv[label]['params'], label)
 
-    def test_browse_filters_exclude_future_titles_and_label_editorial_moods(self):
+    def test_browse_filters_exclude_future_titles_and_anime(self):
         for row in self.rows:
             params = row['params']
             self.assertEqual(params['include_adult'], 'false')
             self.assertEqual(params['without_keywords'], '210024')
             key = 'primary_release_date.lte' if row['type'] == 'movie' else 'first_air_date.lte'
             self.assertEqual(params[key], str(self.today))
-            if row['group'] == 'Moods':
-                self.assertIn('Editorial', row['note'])
-                self.assertIn('TMDB', row['note'])
-                self.assertIn('subjective', row['note'])
-                self.assertIn('not age ratings', row['note'])
+            self.assertEqual(params['sort_by'], 'popularity.desc')
 
     def test_generated_grouping_puts_betterposters_first_and_includes_browse_routes(self):
         def fake_catalog(spec, netflix):
@@ -113,18 +111,29 @@ class BrowseCatalogTests(unittest.TestCase):
             grouping = json.loads((output / 'grouping-plan.json').read_text())
             self.assertEqual(next(iter(grouping)), 'BetterPosters Discovery')
             self.assertEqual(len(grouping['BetterPosters Discovery']), 10)
-            self.assertEqual(len(grouping['Genres']), 28)
-            self.assertEqual(len(grouping['Moods']), 16)
+            self.assertEqual(len(grouping['Genres']), 34)
+            self.assertNotIn('Moods', grouping)
             status = json.loads((output / 'status.json').read_text())
             self.assertEqual(status['original_planned'], 58)
-            self.assertEqual(status['browse_planned'], 44)
+            self.assertEqual(status['browse_planned'], 34)
             self.assertEqual(status['shahid_home_planned'], 7)
             self.assertEqual(status['netflix_home_planned'], 6)
             self.assertEqual(status['netflix_release_planned'], 2)
             self.assertEqual(status['netflix_public_planned'], 13)
-            self.assertEqual(status['planned'], 139)
+            self.assertEqual(status['planned'], 129)
             manifest = json.loads((output / 'manifest.json').read_text())
             published = {(row['type'], row['id']) for row in manifest['catalogs']}
+            collections = json.loads((output / 'nuvio-genres-moods.json').read_text())
+            self.assertEqual([collection['title'] for collection in collections], ['Genres'])
+            genres = collections[0]
+            self.assertEqual(genres['viewMode'], 'ROWS')
+            self.assertEqual([folder['title'] for folder in genres['folders']], self.labels['Genres'])
+            for folder in genres['folders']:
+                expected_sources = [(row['type'], row['id']) for row in self.rows
+                                    if row['browse_label'] == folder['title']]
+                for field in ('catalogSources', 'sources'):
+                    self.assertEqual([(source['type'], source['catalogId']) for source in folder[field]],
+                                     expected_sources)
             for row in self.rows:
                 self.assertIn((row['type'], row['id']), published)
                 endpoint = output / 'catalog' / row['type'] / (row['id'] + '.json')
@@ -161,12 +170,14 @@ class BrowseCatalogTests(unittest.TestCase):
         self.assertEqual(rows, [])
         self.assertIn('No reliable IMDb', reason)
 
-    def test_paginated_mood_keeps_source_order_and_resolves_missing_ids(self):
-        spec = next(row for row in self.rows if row['id'] == 'browse_mood_mind_bending_series')
+    def test_paginated_genre_keeps_source_order_filters_anime_and_resolves_missing_ids(self):
+        spec = next(row for row in self.rows if row['id'] == 'browse_genre_sci_fi_series')
         source = [
             {'id': i, 'name': f'Title {i}', 'poster_path': f'/{i}.jpg'}
             for i in range(1, 249)
         ]
+        source[24].update(genre_ids=[16], original_language='ja')
+        source[25].update(genre_ids=[16], original_language='en')
         source.insert(22, source[0])
         source[23].pop('poster_path')
         ids = {('tv', i): f'tt{i:07d}' for i in range(1, 249)}
@@ -190,7 +201,7 @@ class BrowseCatalogTests(unittest.TestCase):
         external.assert_called_once_with('tv', 248)
         self.assertEqual(reason, '')
         self.assertEqual([row['id'] for row in rows],
-                         [f'tt{i:07d}' for i in range(1, 249) if i not in {23, 24}])
+                         [f'tt{i:07d}' for i in range(1, 249) if i not in {23, 24, 25}])
 
     def test_action_trailers_match_the_movie_on_catalog_and_detail_pages(self):
         key = 'abcdefghij1'
