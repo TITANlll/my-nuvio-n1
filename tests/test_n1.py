@@ -49,10 +49,8 @@ class BuildTests(unittest.TestCase):
         for spec, entry in zip(expected, manifest['catalogs']):
             descriptor = {k: spec[k] for k in ('type', 'id', 'name')}
             descriptor['name'] = g.COLLECTION_ROW_TITLES.get(spec['id'], spec['name'])
-            if spec['id'].startswith(('netflix_', 'shahid_', 'turkish_')):
-                descriptor['showInHome'] = False
+            descriptor['showInHome'] = False
             if spec['group'] in BROWSE_GROUPS:
-                descriptor['showInHome'] = False
                 descriptor['extra'] = [{'name': 'skip', 'isRequired': False}]
             self.assertEqual(entry, descriptor)
             route = self.out / 'catalog' / entry['type'] / (entry['id'] + '.json')
