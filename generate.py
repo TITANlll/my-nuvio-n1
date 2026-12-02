@@ -55,7 +55,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.10'
+ADDON_VERSION = '1.10.11'
 MDBLIST_AWARDS_LIMIT = 100
 MDBLIST_API_KEY = os.getenv('MDBLIST_API_KEY', '').strip()
 AWARDS_LIMIT = 30
@@ -214,6 +214,9 @@ def preview(kind, item, *, verified_note=None, source_rank=None, source_week=Non
     if not title:
         return None
     p = {'id':imdb, 'type':'movie' if kind == 'movie' else 'series', 'name':title}
+    # Preserve source genre classification until catalog publication.
+    p['_genre_ids'] = item.get('genre_ids', [g['id'] for g in item.get('genres', []) if 'id' in g])
+    p['_original_language'] = item.get('original_language')
     # Internal TMDB identifier for genuine TopToday poster URLs; never published.
     if type(item.get('id')) is int and 1 <= item['id'] <= 999999999:
         p['_tmdb_id'] = item['id']
@@ -674,7 +677,7 @@ def fetch_browse_catalog(spec):
             for response in pool.map(read_page, pages):
                 for item in response['results']:
                     tmdb_id = item.get('id')
-                    if (16 in item.get('genre_ids', []) and item.get('original_language') == 'ja'):
+                    if 16 in item.get('genre_ids', []) and (spec.get('browse_label') != 'Animation' or item.get('original_language') == 'ja'):
                         continue
                     if tmdb_id and item.get('poster_path') and tmdb_id not in seen_tmdb:
                         seen_tmdb.add(tmdb_id)
@@ -1325,6 +1328,13 @@ def main():
         for spec in planned:
             try:
                 rows,reason=catalog(spec,netflix)
+                if rows:
+                    rows = [item.copy() for item in rows if
+                            16 not in item.get('_genre_ids', []) or
+                            (spec.get('browse_label') == 'Animation' and item.get('_original_language') != 'ja')]
+                    for item in rows:
+                        item.pop('_genre_ids', None)
+                        item.pop('_original_language', None)
                 if rows:
                     arabic = []
                     if spec['id'].startswith(('shahid_', 'netflix_')):
