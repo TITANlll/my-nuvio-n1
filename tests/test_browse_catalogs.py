@@ -90,6 +90,7 @@ class BrowseCatalogTests(unittest.TestCase):
             params = row['params']
             self.assertEqual(params['include_adult'], 'false')
             self.assertEqual(params['without_keywords'], '210024')
+            self.assertEqual(params.get('without_genres'), None if row['browse_label'] == 'Animation' else '16')
             key = 'primary_release_date.lte' if row['type'] == 'movie' else 'first_air_date.lte'
             self.assertEqual(params[key], str(self.today))
             self.assertEqual(params['sort_by'], 'popularity.desc')
@@ -201,7 +202,7 @@ class BrowseCatalogTests(unittest.TestCase):
         external.assert_called_once_with('tv', 248)
         self.assertEqual(reason, '')
         self.assertEqual([row['id'] for row in rows],
-                         [f'tt{i:07d}' for i in range(1, 249) if i not in {23, 24, 25}])
+                         [f'tt{i:07d}' for i in range(1, 249) if i not in {23, 24, 25, 26}])
 
     def test_action_trailers_match_the_movie_on_catalog_and_detail_pages(self):
         key = 'abcdefghij1'
