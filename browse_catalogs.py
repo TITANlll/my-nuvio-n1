@@ -72,6 +72,8 @@ def build_browse_catalogs(labels, today):
                     filters, keyword = mood_filters(label, kind)
                     params.update(filters)
                     note = 'Editorial mood selection using TMDB genres/keywords; moods are subjective, not age ratings'
+                # Exclude TMDB's anime keyword without removing Western animation.
+                params['without_keywords'] = '210024'
                 slug = re.sub(r'[^a-z0-9]+', '_', label.lower()).strip('_')
                 section = 'Genre' if group == 'Genres' else 'Mood'
                 row = {'id': f'browse_{section.lower()}_{slug}_{kind}',
