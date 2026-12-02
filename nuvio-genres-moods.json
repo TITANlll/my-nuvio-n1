@@ -10,7 +10,7 @@
       {
         "id": "collections.my-nuvio-genre-action",
         "title": "Action",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/action/action-landscape.png",
@@ -49,7 +49,7 @@
       {
         "id": "collections.my-nuvio-genre-comedy",
         "title": "Comedy",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/comedy/comedy-landscape.png",
@@ -88,7 +88,7 @@
       {
         "id": "collections.my-nuvio-genre-romance",
         "title": "Romance",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/romance/romance-landscape.png",
@@ -127,7 +127,7 @@
       {
         "id": "collections.my-nuvio-genre-horror",
         "title": "Horror",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/horror/horror-landscape.png",
@@ -166,7 +166,7 @@
       {
         "id": "collections.my-nuvio-genre-mystery",
         "title": "Mystery",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/whodunits/whodunits-landscape.png",
@@ -205,7 +205,7 @@
       {
         "id": "collections.my-nuvio-genre-thriller",
         "title": "Thriller",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/thriller/thriller-landscape.png",
@@ -244,7 +244,7 @@
       {
         "id": "collections.my-nuvio-genre-sci-fi",
         "title": "Sci-Fi",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/sci-fi/sci-fi-landscape.png",
@@ -283,7 +283,7 @@
       {
         "id": "collections.my-nuvio-genre-fantasy",
         "title": "Fantasy",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/fantasy/fantasy-landscape.png",
@@ -322,7 +322,7 @@
       {
         "id": "collections.my-nuvio-genre-adventure",
         "title": "Adventure",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/adventure/adventure-landscape.png",
@@ -361,7 +361,7 @@
       {
         "id": "collections.my-nuvio-genre-drama",
         "title": "Drama",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/drama/drama-landscape.png",
@@ -400,7 +400,7 @@
       {
         "id": "collections.my-nuvio-genre-crime",
         "title": "Crime",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/crime/crime-landscape.png",
@@ -439,7 +439,7 @@
       {
         "id": "collections.my-nuvio-genre-music",
         "title": "Music",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/music/music-landscape.png",
@@ -478,7 +478,7 @@
       {
         "id": "collections.my-nuvio-genre-western",
         "title": "Western",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/westerns/westerns-landscape.png",
@@ -517,7 +517,7 @@
       {
         "id": "collections.my-nuvio-genre-war",
         "title": "War",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/war-stories/war-stories-landscape.png",
@@ -556,7 +556,7 @@
       {
         "id": "collections.my-nuvio-genre-documentary",
         "title": "Documentary",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/documentary/documentary-landscape.png",
@@ -595,7 +595,7 @@
       {
         "id": "collections.my-nuvio-genre-animation",
         "title": "Animation",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/animation/animation-landscape.png",
@@ -634,7 +634,7 @@
       {
         "id": "collections.my-nuvio-genre-family-kids",
         "title": "Family & Kids",
-        "tileShape": "LANDSCAPE",
+        "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/family-movie-night/family-movie-night-landscape.png",
