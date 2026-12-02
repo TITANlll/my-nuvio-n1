@@ -3,6 +3,8 @@ import json
 import sys
 import argparse
 from weekly_trakt import IDS as WEEKLY_IDS
+from worldwide_box_office import SPEC as BOX_SPEC
+import re
 from urllib.parse import quote
 from urllib.request import urlopen
 from browse_catalogs import BROWSE_GROUPS, BROWSE_PAGE_SIZE
@@ -83,14 +85,15 @@ def verify(base, expected_version=None):
         }
         if paginated != browse_totals.keys():
             raise ValueError('Unexpected pagination scope')
-    if expected_version == '1.10.13' and {c['id'] for c in catalogs if c.get('showInHome') is True} != WEEKLY_IDS:
-        raise ValueError('Expected exactly two weekly Home catalogs')
+    expected_home = WEEKLY_IDS | ({BOX_SPEC['id']} if expected_version == '1.10.15' else set())
+    if expected_version in ('1.10.13', '1.10.15') and {c['id'] for c in catalogs if c.get('showInHome') is True} != expected_home:
+        raise ValueError('Unexpected Home catalog set')
     seen = set()
     collection_routes = {}
     for catalog in catalogs:
         key = (catalog['type'], catalog['id'])
         network = collection_network(catalog['id'])
-        collection_only = (catalog['id'] not in WEEKLY_IDS if expected_version == '1.10.13'
+        collection_only = (catalog['id'] not in expected_home if expected_version in ('1.10.13', '1.10.15')
                            else network in COLLECTION_NETWORKS or key in browse_totals)
         if collection_only and catalog.get('showInHome') is not False:
             raise ValueError('Network catalog still appears on Home')
@@ -105,6 +108,20 @@ def verify(base, expected_version=None):
         metas = read_metas(url + '.json', key[0])
         if not metas:
             raise ValueError('Catalog has no entries')
+        if catalog['id'] == BOX_SPEC['id']:
+            if len(metas) > 50 or len({m['id'] for m in metas}) != len(metas):
+                raise ValueError('Invalid box office catalog size')
+            grosses = []
+            for rank, meta in enumerate(metas, 1):
+                match = re.match(r'#(\d+) \| Worldwide reported gross: \$([0-9,]+) USD \| Box Office Mojo via API.SH', meta.get('description', ''))
+                if not match or int(match[1]) != rank or not meta.get('poster', '').startswith(base + '/box-office-posters/'):
+                    raise ValueError('Invalid box office rank, source or poster')
+                grosses.append(int(match[2].replace(',', '')))
+            if grosses != sorted(grosses, reverse=True) or min(grosses) <= 0:
+                raise ValueError('Box office revenue out of order')
+            with urlopen(metas[0]['poster'], timeout=30) as image:
+                if image.status != 200 or image.read(2) != b'\xff\xd8':
+                    raise ValueError('Box office badge artwork unavailable')
         if key in browse_totals:
             total = browse_totals[key]
             if len(metas) != min(total, BROWSE_PAGE_SIZE):
