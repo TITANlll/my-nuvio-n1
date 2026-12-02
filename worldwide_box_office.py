@@ -56,7 +56,9 @@ def source_chart(year, key, fetch):
         gross = next((item[k] for k in ('worldwide', 'worldwide_gross', 'worldwide_total', 'worldwide_box_office', 'worldwide_lifetime_gross', 'worldwide_total_gross') if k in item), None)
         rank = item.get('rank')
         if isinstance(gross, str) and re.fullmatch(r'\$?\d[\d,]*', gross):
-            gross = int(gross.replace('
+            gross = int(gross.lstrip(chr(36)).replace(',', ''))
+        if isinstance(rank, str) and rank.isdecimal():
+            rank = int(rank)
         if not isinstance(title, str) or not title.strip() or type(gross) is not int or gross <= 0 or type(rank) is not int:
             continue
         records.append((gross, title.strip(), year, rank, item))
