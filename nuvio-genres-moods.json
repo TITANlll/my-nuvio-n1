@@ -552,36 +552,104 @@
             "genre": null
           }
         ]
-      }
-    ]
-  },
-  {
-    "id": "collections.my-nuvio-moods",
-    "title": "Moods",
-    "viewMode": "ROWS",
-    "pinToTop": true,
-    "focusGlowEnabled": true,
-    "showAllTab": true,
-    "folders": [
+      },
       {
-        "id": "collections.my-nuvio-mood-feel-good",
-        "title": "Feel-Good",
+        "id": "collections.my-nuvio-genre-documentary",
+        "title": "Documentary",
+        "tileShape": "LANDSCAPE",
+        "hideTitle": false,
+        "focusGifEnabled": false,
+        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/documentary/documentary-landscape.png",
+        "coverEmoji": "🎥",
+        "catalogSources": [
+          {
+            "addonId": "com.mynuvio.buildn1",
+            "type": "movie",
+            "catalogId": "browse_genre_documentary_movie",
+            "genre": null
+          },
+          {
+            "addonId": "com.mynuvio.buildn1",
+            "type": "series",
+            "catalogId": "browse_genre_documentary_series",
+            "genre": null
+          }
+        ],
+        "sources": [
+          {
+            "provider": "addon",
+            "addonId": "com.mynuvio.buildn1",
+            "type": "movie",
+            "catalogId": "browse_genre_documentary_movie",
+            "genre": null
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.mynuvio.buildn1",
+            "type": "series",
+            "catalogId": "browse_genre_documentary_series",
+            "genre": null
+          }
+        ]
+      },
+      {
+        "id": "collections.my-nuvio-genre-animation",
+        "title": "Animation",
+        "tileShape": "LANDSCAPE",
+        "hideTitle": false,
+        "focusGifEnabled": false,
+        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/animation/animation-landscape.png",
+        "coverEmoji": "🎨",
+        "catalogSources": [
+          {
+            "addonId": "com.mynuvio.buildn1",
+            "type": "movie",
+            "catalogId": "browse_genre_animation_movie",
+            "genre": null
+          },
+          {
+            "addonId": "com.mynuvio.buildn1",
+            "type": "series",
+            "catalogId": "browse_genre_animation_series",
+            "genre": null
+          }
+        ],
+        "sources": [
+          {
+            "provider": "addon",
+            "addonId": "com.mynuvio.buildn1",
+            "type": "movie",
+            "catalogId": "browse_genre_animation_movie",
+            "genre": null
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.mynuvio.buildn1",
+            "type": "series",
+            "catalogId": "browse_genre_animation_series",
+            "genre": null
+          }
+        ]
+      },
+      {
+        "id": "collections.my-nuvio-genre-family-kids",
+        "title": "Family & Kids",
         "tileShape": "LANDSCAPE",
         "hideTitle": false,
         "focusGifEnabled": false,
         "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/family-movie-night/family-movie-night-landscape.png",
-        "coverEmoji": "😊",
+        "coverEmoji": "👨‍👩‍👧‍👦",
         "catalogSources": [
           {
             "addonId": "com.mynuvio.buildn1",
             "type": "movie",
-            "catalogId": "browse_mood_feel_good_movie",
+            "catalogId": "browse_genre_family_kids_movie",
             "genre": null
           },
           {
             "addonId": "com.mynuvio.buildn1",
             "type": "series",
-            "catalogId": "browse_mood_feel_good_series",
+            "catalogId": "browse_genre_family_kids_series",
             "genre": null
           }
         ],
@@ -590,287 +658,14 @@
             "provider": "addon",
             "addonId": "com.mynuvio.buildn1",
             "type": "movie",
-            "catalogId": "browse_mood_feel_good_movie",
+            "catalogId": "browse_genre_family_kids_movie",
             "genre": null
           },
           {
             "provider": "addon",
             "addonId": "com.mynuvio.buildn1",
             "type": "series",
-            "catalogId": "browse_mood_feel_good_series",
-            "genre": null
-          }
-        ]
-      },
-      {
-        "id": "collections.my-nuvio-mood-mind-bending",
-        "title": "Mind-Bending",
-        "tileShape": "LANDSCAPE",
-        "hideTitle": false,
-        "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/robots-and-ai/robots-and-ai-landscape.png",
-        "coverEmoji": "🧠",
-        "catalogSources": [
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_mind_bending_movie",
-            "genre": null
-          },
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_mind_bending_series",
-            "genre": null
-          }
-        ],
-        "sources": [
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_mind_bending_movie",
-            "genre": null
-          },
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_mind_bending_series",
-            "genre": null
-          }
-        ]
-      },
-      {
-        "id": "collections.my-nuvio-mood-dark-suspenseful",
-        "title": "Dark & Suspenseful",
-        "tileShape": "LANDSCAPE",
-        "hideTitle": false,
-        "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/psychological-terror/psychological-terror-landscape.png",
-        "coverEmoji": "🌑",
-        "catalogSources": [
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_dark_suspenseful_movie",
-            "genre": null
-          },
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_dark_suspenseful_series",
-            "genre": null
-          }
-        ],
-        "sources": [
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_dark_suspenseful_movie",
-            "genre": null
-          },
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_dark_suspenseful_series",
-            "genre": null
-          }
-        ]
-      },
-      {
-        "id": "collections.my-nuvio-mood-light-funny",
-        "title": "Light & Funny",
-        "tileShape": "LANDSCAPE",
-        "hideTitle": false,
-        "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/workplace-comedies/workplace-comedies-landscape.png",
-        "coverEmoji": "😄",
-        "catalogSources": [
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_light_funny_movie",
-            "genre": null
-          },
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_light_funny_series",
-            "genre": null
-          }
-        ],
-        "sources": [
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_light_funny_movie",
-            "genre": null
-          },
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_light_funny_series",
-            "genre": null
-          }
-        ]
-      },
-      {
-        "id": "collections.my-nuvio-mood-emotional-stories",
-        "title": "Emotional Stories",
-        "tileShape": "LANDSCAPE",
-        "hideTitle": false,
-        "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/tearjerkers/tearjerkers-landscape.png",
-        "coverEmoji": "❤️",
-        "catalogSources": [
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_emotional_stories_movie",
-            "genre": null
-          },
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_emotional_stories_series",
-            "genre": null
-          }
-        ],
-        "sources": [
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_emotional_stories_movie",
-            "genre": null
-          },
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_emotional_stories_series",
-            "genre": null
-          }
-        ]
-      },
-      {
-        "id": "collections.my-nuvio-mood-high-adrenaline",
-        "title": "High-Adrenaline",
-        "tileShape": "LANDSCAPE",
-        "hideTitle": false,
-        "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/action-thrillers/action-thrillers-landscape.png",
-        "coverEmoji": "⚡",
-        "catalogSources": [
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_high_adrenaline_movie",
-            "genre": null
-          },
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_high_adrenaline_series",
-            "genre": null
-          }
-        ],
-        "sources": [
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_high_adrenaline_movie",
-            "genre": null
-          },
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_high_adrenaline_series",
-            "genre": null
-          }
-        ]
-      },
-      {
-        "id": "collections.my-nuvio-mood-easy-watching",
-        "title": "Easy Watching",
-        "tileShape": "LANDSCAPE",
-        "hideTitle": false,
-        "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/short-films/short-films-landscape.png",
-        "coverEmoji": "🍿",
-        "catalogSources": [
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_easy_watching_movie",
-            "genre": null
-          },
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_easy_watching_series",
-            "genre": null
-          }
-        ],
-        "sources": [
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_easy_watching_movie",
-            "genre": null
-          },
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_easy_watching_series",
-            "genre": null
-          }
-        ]
-      },
-      {
-        "id": "collections.my-nuvio-mood-twists-mysteries",
-        "title": "Twists & Mysteries",
-        "tileShape": "LANDSCAPE",
-        "hideTitle": false,
-        "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/whodunits/whodunits-landscape.png",
-        "coverEmoji": "🔎",
-        "catalogSources": [
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_twists_mysteries_movie",
-            "genre": null
-          },
-          {
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_twists_mysteries_series",
-            "genre": null
-          }
-        ],
-        "sources": [
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "movie",
-            "catalogId": "browse_mood_twists_mysteries_movie",
-            "genre": null
-          },
-          {
-            "provider": "addon",
-            "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "browse_mood_twists_mysteries_series",
+            "catalogId": "browse_genre_family_kids_series",
             "genre": null
           }
         ]

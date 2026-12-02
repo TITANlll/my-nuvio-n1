@@ -5,7 +5,7 @@ import argparse
 from urllib.parse import quote
 from urllib.request import urlopen
 from browse_catalogs import BROWSE_GROUPS, BROWSE_PAGE_SIZE
-from generate import COLLECTION_NETWORKS, COLLECTION_PRESETS, collection_network
+from generate import COLLECTION_NETWORKS, COLLECTION_PRESETS, ROOT, collection_network
 
 
 def read_json(url):
@@ -74,7 +74,7 @@ def verify(base, expected_version=None):
         if {'name': 'skip', 'isRequired': False} in catalog.get('extra', [])
     }
     browse_totals = {}
-    if paginated:
+    if paginated or expected_version:
         browse_totals = {
             (catalog['type'], catalog['id']): catalog['entries']
             for catalog in read_json(base + '/status.json')['catalogs']
@@ -114,15 +114,18 @@ def verify(base, expected_version=None):
                     raise ValueError('Unexpected second page')
             if read_metas(f'{url}/skip={total}.json', key[0]):
                 raise ValueError('Expected empty page at catalog end')
-    if browse_totals:
-        collections = read_json(base + '/nuvio-genres-moods.json')
-        for title, prefix in [('Genres', 'browse_genre_'), ('Moods', 'browse_mood_')]:
-            expected = {key for key in browse_totals if key[1].startswith(prefix)}
-            for field in ('sources', 'catalogSources'):
-                rows = [(s['type'], s['catalogId']) for c in collections if c['title'] == title
-                        for f in c['folders'] for s in f[field] if s['addonId'] == manifest['id']]
-                if len(rows) != len(expected) or set(rows) != expected:
-                    raise ValueError(f'Incomplete or duplicate rows in {title}')
+    if paginated or expected_version:
+        filename = 'nuvio-genres-moods.json'
+        expected = json.loads((ROOT / filename).read_text(encoding='utf-8'))
+        collections = read_json(base + '/' + filename)
+        if collections != expected:
+            raise ValueError('Live Genres preset differs from the saved rows or contains an obsolete collection')
+        planned_routes = {(source['type'], source['catalogId'])
+                          for folder in expected[0]['folders']
+                          for source in folder['catalogSources']}
+        if (paginated != planned_routes
+                or any(catalog['id'].startswith('browse_mood_') for catalog in catalogs)):
+            raise ValueError('Missing genre rows or obsolete mood catalogs in the manifest')
     if collection_routes:
         verify_collection_presets(base, manifest['id'], collection_routes)
         counts = ', '.join(f'{network}={len(routes)}' for network, routes in sorted(collection_routes.items()))
