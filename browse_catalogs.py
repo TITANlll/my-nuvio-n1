@@ -47,6 +47,8 @@ def build_browse_catalogs(labels, today):
                 # Exclude TMDB's anime keyword without removing Western animation.
                 'without_keywords': '210024',
             }
+            if label != 'Animation':
+                params['without_genres'] = '16'
             genre = (MOVIE_GENRES if is_movie else TV_GENRES).get(label)
             if genre:
                 params['with_genres'] = genre
