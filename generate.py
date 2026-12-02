@@ -57,7 +57,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.15'
+ADDON_VERSION = '1.10.16'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -1402,6 +1402,13 @@ def main():
                                'entries':len(rows or []),'reason':reason})
                 print(f"{state:8} {spec['name']}: {len(rows or [])}",flush=True)
             except Exception as err:
+                if spec['mode'] == 'box_office':
+                    # Never keep or substitute the former TMDB revenue chart.
+                    status.append({'id':spec['id'],'type':spec['type'],'section':spec['group'],
+                                   'catalog':spec['name'],'status':'held','entries':0,
+                                   'reason':'Mojo source validation failed: ' + safe_error(err)})
+                    print('Mojo chart withheld: ' + safe_error(err), flush=True)
+                    continue
                 # A transient TMDB/network error is not an empty catalog.
                 # Fail the whole build so GitHub Pages keeps the last verified site.
                 raise SystemExit(

@@ -85,15 +85,24 @@ def verify(base, expected_version=None):
         }
         if paginated != browse_totals.keys():
             raise ValueError('Unexpected pagination scope')
-    expected_home = WEEKLY_IDS | ({BOX_SPEC['id']} if expected_version == '1.10.15' else set())
-    if expected_version in ('1.10.13', '1.10.15') and {c['id'] for c in catalogs if c.get('showInHome') is True} != expected_home:
+    expected_home = set(WEEKLY_IDS)
+    if expected_version in ('1.10.15', '1.10.16'):
+        status = read_json(base + '/status.json')['catalogs']
+        box = next((s for s in status if s['id'] == BOX_SPEC['id']), None)
+        if not box or box['status'] not in ('held', 'active'):
+            raise ValueError('Missing Mojo source status')
+        if box['status'] == 'active':
+            expected_home.add(BOX_SPEC['id'])
+        elif any(c['id'] == BOX_SPEC['id'] for c in catalogs):
+            raise ValueError('Unverified box office must not be published')
+    if expected_version in ('1.10.13', '1.10.15', '1.10.16') and {c['id'] for c in catalogs if c.get('showInHome') is True} != expected_home:
         raise ValueError('Unexpected Home catalog set')
     seen = set()
     collection_routes = {}
     for catalog in catalogs:
         key = (catalog['type'], catalog['id'])
         network = collection_network(catalog['id'])
-        collection_only = (catalog['id'] not in expected_home if expected_version in ('1.10.13', '1.10.15')
+        collection_only = (catalog['id'] not in expected_home if expected_version in ('1.10.13', '1.10.15', '1.10.16')
                            else network in COLLECTION_NETWORKS or key in browse_totals)
         if collection_only and catalog.get('showInHome') is not False:
             raise ValueError('Network catalog still appears on Home')
