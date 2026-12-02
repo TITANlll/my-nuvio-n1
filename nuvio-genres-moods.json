@@ -2,7 +2,7 @@
   {
     "id": "collections.my-nuvio-genre-covers",
     "title": "Genres",
-    "viewMode": "TABBED_GRID",
+    "viewMode": "ROWS",
     "pinToTop": true,
     "focusGlowEnabled": true,
     "showAllTab": true,
@@ -558,7 +558,7 @@
   {
     "id": "collections.my-nuvio-moods",
     "title": "Moods",
-    "viewMode": "TABBED_GRID",
+    "viewMode": "ROWS",
     "pinToTop": true,
     "focusGlowEnabled": true,
     "showAllTab": true,

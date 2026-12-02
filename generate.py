@@ -674,6 +674,8 @@ def fetch_browse_catalog(spec):
             for response in pool.map(read_page, pages):
                 for item in response['results']:
                     tmdb_id = item.get('id')
+                    if (16 in item.get('genre_ids', []) and item.get('original_language') == 'ja'):
+                        continue
                     if tmdb_id and item.get('poster_path') and tmdb_id not in seen_tmdb:
                         seen_tmdb.add(tmdb_id)
                         candidates.append(item)

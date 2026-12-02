@@ -87,6 +87,7 @@ class BrowseCatalogTests(unittest.TestCase):
         for row in self.rows:
             params = row['params']
             self.assertEqual(params['include_adult'], 'false')
+            self.assertEqual(params['without_keywords'], '210024')
             key = 'primary_release_date.lte' if row['type'] == 'movie' else 'first_air_date.lte'
             self.assertEqual(params[key], str(self.today))
             if row['group'] == 'Moods':
