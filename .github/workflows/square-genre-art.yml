@@ -1,0 +1,75 @@
+name: Build square genre artwork
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/square-genre-art.yml'
+permissions:
+  contents: write
+concurrency:
+  group: square-genre-art
+  cancel-in-progress: false
+jobs:
+  artwork:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow
+      - name: Reframe existing artwork without distortion
+        shell: bash
+        run: |
+          python - <<'PY'
+          import io, json, pathlib, urllib.request
+          from PIL import Image, ImageOps, ImageFilter, ImageEnhance
+          preset = pathlib.Path('nuvio-genres-moods.json')
+          collections = json.loads(preset.read_text(encoding='utf-8'))
+          folders = [f for c in collections if c['id'] == 'collections.my-nuvio-genre-covers' for f in c['folders']]
+          assert len(folders) == 17 and all(f['tileShape'] == 'SQUARE' for f in folders)
+          root = pathlib.Path('artwork/genres-square-v1')
+          root.mkdir(parents=True, exist_ok=True)
+          aliases = {'mystery': 'whodunits', 'western': 'westerns', 'war': 'war-stories', 'family-kids': 'family-movie-night'}
+          original_base = 'https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/'
+          new_base = 'https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/'
+          for folder in folders:
+              key = folder['id'].removeprefix('collections.my-nuvio-genre-')
+              slug = aliases.get(key, key)
+              url = original_base + slug + '/' + slug + '-landscape.png'
+              if folder['coverImageUrl'].startswith(original_base):
+                  assert folder['coverImageUrl'] == url
+              else:
+                  assert folder['coverImageUrl'].startswith(new_base + str(root) + '/')
+              request = urllib.request.Request(url, headers={'User-Agent': 'N1-square-artwork/1.0'})
+              with urllib.request.urlopen(request, timeout=25) as response:
+                  data = response.read(15_000_001)
+              assert len(data) <= 15_000_000
+              with Image.open(io.BytesIO(data)) as original:
+                  src = ImageOps.exif_transpose(original).convert('RGB')
+              # Background is a softened color-matched extension; foreground is
+              # the entire original image scaled uniformly, never stretched.
+              bg = ImageOps.fit(src, (600, 600), method=Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(25))
+              bg = ImageEnhance.Brightness(bg).enhance(0.48)
+              fg = ImageOps.contain(src, (600, 600), method=Image.Resampling.LANCZOS)
+              bg.paste(fg, ((600 - fg.width)//2, (600 - fg.height)//2))
+              path = root / (key + '.webp')
+              bg.save(path, 'WEBP', quality=88, method=6)
+              with Image.open(path) as check:
+                  assert check.size == (600, 600)
+                  check.verify()
+              folder['coverImageUrl'] = new_base + path.as_posix()
+              print(key, path.stat().st_size)
+          assert len(list(root.glob('*.webp'))) == 17
+          preset.write_text(json.dumps(collections, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+          PY
+      - name: Commit covers and matching collection preset
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add artwork/genres-square-v1 nuvio-genres-moods.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Reframe original genre covers as native square WebP artwork"
+          git push origin HEAD:main
