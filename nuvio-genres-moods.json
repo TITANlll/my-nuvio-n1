@@ -11,9 +11,9 @@
         "id": "collections.my-nuvio-genre-action",
         "title": "Action",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/action.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/action.webp",
         "coverEmoji": "💥",
         "catalogSources": [
           {
@@ -50,9 +50,9 @@
         "id": "collections.my-nuvio-genre-comedy",
         "title": "Comedy",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/comedy.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/comedy.webp",
         "coverEmoji": "😂",
         "catalogSources": [
           {
@@ -89,9 +89,9 @@
         "id": "collections.my-nuvio-genre-romance",
         "title": "Romance",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/romance.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/romance.webp",
         "coverEmoji": "💕",
         "catalogSources": [
           {
@@ -128,9 +128,9 @@
         "id": "collections.my-nuvio-genre-horror",
         "title": "Horror",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/horror.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/horror.webp",
         "coverEmoji": "👻",
         "catalogSources": [
           {
@@ -167,9 +167,9 @@
         "id": "collections.my-nuvio-genre-mystery",
         "title": "Mystery",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/mystery.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/mystery.webp",
         "coverEmoji": "🕵️",
         "catalogSources": [
           {
@@ -206,9 +206,9 @@
         "id": "collections.my-nuvio-genre-thriller",
         "title": "Thriller",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/thriller.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/thriller.webp",
         "coverEmoji": "🔪",
         "catalogSources": [
           {
@@ -245,9 +245,9 @@
         "id": "collections.my-nuvio-genre-sci-fi",
         "title": "Sci-Fi",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/sci-fi.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/sci-fi.webp",
         "coverEmoji": "🚀",
         "catalogSources": [
           {
@@ -284,9 +284,9 @@
         "id": "collections.my-nuvio-genre-fantasy",
         "title": "Fantasy",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/fantasy.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/fantasy.webp",
         "coverEmoji": "🐉",
         "catalogSources": [
           {
@@ -323,9 +323,9 @@
         "id": "collections.my-nuvio-genre-adventure",
         "title": "Adventure",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/adventure.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/adventure.webp",
         "coverEmoji": "🧭",
         "catalogSources": [
           {
@@ -362,9 +362,9 @@
         "id": "collections.my-nuvio-genre-drama",
         "title": "Drama",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/drama.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/drama.webp",
         "coverEmoji": "🎭",
         "catalogSources": [
           {
@@ -401,9 +401,9 @@
         "id": "collections.my-nuvio-genre-crime",
         "title": "Crime",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/crime.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/crime.webp",
         "coverEmoji": "🚨",
         "catalogSources": [
           {
@@ -440,9 +440,9 @@
         "id": "collections.my-nuvio-genre-music",
         "title": "Music",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/music.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/music.webp",
         "coverEmoji": "🎶",
         "catalogSources": [
           {
@@ -479,9 +479,9 @@
         "id": "collections.my-nuvio-genre-western",
         "title": "Western",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/western.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/western.webp",
         "coverEmoji": "🤠",
         "catalogSources": [
           {
@@ -518,9 +518,9 @@
         "id": "collections.my-nuvio-genre-war",
         "title": "War",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/war.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/war.webp",
         "coverEmoji": "🪖",
         "catalogSources": [
           {
@@ -557,9 +557,9 @@
         "id": "collections.my-nuvio-genre-documentary",
         "title": "Documentary",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/documentary.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/documentary.webp",
         "coverEmoji": "🎥",
         "catalogSources": [
           {
@@ -596,9 +596,9 @@
         "id": "collections.my-nuvio-genre-animation",
         "title": "Animation",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/animation.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/animation.webp",
         "coverEmoji": "🎨",
         "catalogSources": [
           {
@@ -635,9 +635,9 @@
         "id": "collections.my-nuvio-genre-family-kids",
         "title": "Family & Kids",
         "tileShape": "SQUARE",
-        "hideTitle": false,
+        "hideTitle": true,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/family-kids.webp",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v2/family-kids.webp",
         "coverEmoji": "👨‍👩‍👧‍👦",
         "catalogSources": [
           {
