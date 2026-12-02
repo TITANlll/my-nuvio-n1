@@ -25,7 +25,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install Pillow==11.3.0
       - name: Run offline regression tests
         run: python -m unittest discover -s tests -v
 
@@ -44,7 +43,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install Pillow==11.3.0
       - id: pages
         uses: actions/configure-pages@v5
       - name: Generate verified catalogs
@@ -53,7 +51,6 @@ jobs:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           MDBLIST_API_KEY: ${{ secrets.MDBLIST_API_KEY }}
           TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
-          BOX_OFFICE_ENABLED: '1'
           PAGE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           test -n "$TRAKT_CLIENT_ID" || { echo 'Missing TRAKT_CLIENT_ID repository secret'; exit 1; }
@@ -102,7 +99,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install Pillow==11.3.0
       - name: Verify live manifest and catalog routes
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
