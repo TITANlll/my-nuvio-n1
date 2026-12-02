@@ -13,7 +13,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/action/action-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/action.webp",
         "coverEmoji": "💥",
         "catalogSources": [
           {
@@ -52,7 +52,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/comedy/comedy-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/comedy.webp",
         "coverEmoji": "😂",
         "catalogSources": [
           {
@@ -91,7 +91,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/romance/romance-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/romance.webp",
         "coverEmoji": "💕",
         "catalogSources": [
           {
@@ -130,7 +130,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/horror/horror-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/horror.webp",
         "coverEmoji": "👻",
         "catalogSources": [
           {
@@ -169,7 +169,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/whodunits/whodunits-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/mystery.webp",
         "coverEmoji": "🕵️",
         "catalogSources": [
           {
@@ -208,7 +208,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/thriller/thriller-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/thriller.webp",
         "coverEmoji": "🔪",
         "catalogSources": [
           {
@@ -247,7 +247,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/sci-fi/sci-fi-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/sci-fi.webp",
         "coverEmoji": "🚀",
         "catalogSources": [
           {
@@ -286,7 +286,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/fantasy/fantasy-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/fantasy.webp",
         "coverEmoji": "🐉",
         "catalogSources": [
           {
@@ -325,7 +325,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/adventure/adventure-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/adventure.webp",
         "coverEmoji": "🧭",
         "catalogSources": [
           {
@@ -364,7 +364,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/drama/drama-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/drama.webp",
         "coverEmoji": "🎭",
         "catalogSources": [
           {
@@ -403,7 +403,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/crime/crime-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/crime.webp",
         "coverEmoji": "🚨",
         "catalogSources": [
           {
@@ -442,7 +442,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/music/music-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/music.webp",
         "coverEmoji": "🎶",
         "catalogSources": [
           {
@@ -481,7 +481,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/westerns/westerns-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/western.webp",
         "coverEmoji": "🤠",
         "catalogSources": [
           {
@@ -520,7 +520,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/war-stories/war-stories-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/war.webp",
         "coverEmoji": "🪖",
         "catalogSources": [
           {
@@ -559,7 +559,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/documentary/documentary-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/documentary.webp",
         "coverEmoji": "🎥",
         "catalogSources": [
           {
@@ -598,7 +598,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/animation/animation-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/animation.webp",
         "coverEmoji": "🎨",
         "catalogSources": [
           {
@@ -637,7 +637,7 @@
         "tileShape": "SQUARE",
         "hideTitle": false,
         "focusGifEnabled": false,
-        "coverImageUrl": "https://raw.githubusercontent.com/rrevanth/nuvio-assets/main/genres/family-movie-night/family-movie-night-landscape.png",
+        "coverImageUrl": "https://raw.githubusercontent.com/TITANlll/my-nuvio-n1/main/artwork/genres-square-v1/family-kids.webp",
         "coverEmoji": "👨‍👩‍👧‍👦",
         "catalogSources": [
           {
