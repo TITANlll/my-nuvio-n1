@@ -157,8 +157,8 @@ def style_posters(stage, rows, base, fetch):
         draw.text((61, 39), f'#{rank}', anchor='mm', fill='white', font=rank_font)
         draw.rectangle((0, 516, 400, 600), fill='#111111')
         draw.text((200, 545), label(gross), font=gross_font, fill='#E5C57D', anchor='mm')
-        draw.text((200, 580), 'WORLDWIDE  •  USD', font=small_font, fill='white', anchor='mm')
-        fingerprint = sha256(raw + f'{rank}:{gross}:v1'.encode()).hexdigest()[:16]
+        draw.text((200, 580), 'WORLDWIDE / USD', font=small_font, fill='white', anchor='mm')
+        fingerprint = sha256(raw + f'{rank}:{gross}:v2'.encode()).hexdigest()[:16]
         filename = f"{meta['id']}-{fingerprint}.jpg"
         canvas.save(folder / filename, 'JPEG', quality=86, optimize=True)
         meta['poster'] = f'{base}/box-office-posters/{filename}'

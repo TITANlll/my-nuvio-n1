@@ -57,7 +57,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.16'
+ADDON_VERSION = '1.10.17'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -1234,6 +1234,13 @@ def publish_catalog(stage, spec, rows):
     entry['name'] = COLLECTION_ROW_TITLES.get(spec['id'], spec['name'])
     # Keep every catalog addressable from collections, but off the default Home.
     entry['showInHome'] = spec['id'] in weekly_trakt.IDS or spec['id'] == worldwide_box_office.SPEC['id']
+    # Weekly rows use BetterPosters directly when the TV Home override is off.
+    # Do not replace the custom Box Office posters or collection artwork.
+    if spec['id'] in weekly_trakt.IDS:
+        for meta in rows:
+            if re.fullmatch(r'tt[0-9]+', str(meta.get('id', ''))):
+                pattern = BETTERPOSTERS_PATTERN or 'https://btttr.cc/poster/imdb/poster-default/{imdb_id}.jpg'
+                meta['poster'] = pattern.replace('{imdb_id}', meta['id']).replace('{id}', meta['id'])
     if spec['group'] in BROWSE_GROUPS:
         entry['extra'] = [{'name': 'skip', 'isRequired': False}]
         for offset in range(BROWSE_PAGE_SIZE, len(rows), BROWSE_PAGE_SIZE):
