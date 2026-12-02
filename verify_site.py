@@ -90,7 +90,8 @@ def verify(base, expected_version=None):
     for catalog in catalogs:
         key = (catalog['type'], catalog['id'])
         network = collection_network(catalog['id'])
-        collection_only = catalog['id'] not in WEEKLY_IDS
+        collection_only = (catalog['id'] not in WEEKLY_IDS if expected_version == '1.10.13'
+                           else network in COLLECTION_NETWORKS or key in browse_totals)
         if collection_only and catalog.get('showInHome') is not False:
             raise ValueError('Network catalog still appears on Home')
         if not collection_only and catalog.get('showInHome') is False:
