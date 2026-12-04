@@ -5,6 +5,7 @@ from datetime import date
 from html.parser import HTMLParser
 from io import BytesIO, StringIO
 from urllib.error import HTTPError
+from http.client import IncompleteRead
 import re
 import unicodedata
 from functools import lru_cache
@@ -105,7 +106,7 @@ def weekly_rows(raw):
 def netflix_totals(fetch):
     totals = defaultdict(int)
     for url in REPORTS:
-        rows = workbook_rows(fetch(url, retries=2, timeout=90))
+        rows = workbook_rows(fetch(url, retries=5, timeout=120))
         # Same raw title twice in one report is ambiguous; do not sum it.
         entries = defaultdict(list)
         for kind, title, n in rows:
@@ -113,7 +114,7 @@ def netflix_totals(fetch):
         for (kind,title), values in entries.items():
             if len(values) == 1:
                 totals[kind, series_name(title) if kind == 'tv' else title] += values[0]
-    for kind,title,n in weekly_rows(fetch(WEEKLY, retries=2, timeout=90)):
+    for kind,title,n in weekly_rows(fetch(WEEKLY, retries=5, timeout=120)):
         totals[kind,title] += n
     return dict(totals)
 
@@ -218,8 +219,8 @@ def rank_candidates(kind,fetch,tmdb,limit):
         for offset in (0,200,400,600,800):
             url=MOJO+('?offset='+str(offset) if offset else '')
             try:
-                page=parse_mojo(fetch(url,retries=1,timeout=30))
-            except (OSError,ValueError):
+                page=parse_mojo(fetch(url,retries=3,timeout=40))
+            except (OSError,ValueError,IncompleteRead):
                 if offset==0:
                     raise
                 break
@@ -227,7 +228,7 @@ def rank_candidates(kind,fetch,tmdb,limit):
         for imdb,n in sorted(mojo.items(),key=lambda x:-x[1])[:350]:
             if id:=from_imdb(imdb,tmdb):
                 totals[id]['Mojo estimated domestic tickets']=max(n,totals[id].get('Mojo estimated domestic tickets',0))
-        for (title,year),n in parse_kofic(fetch(KOFIC,retries=2,timeout=45)).items():
+        for (title,year),n in parse_kofic(fetch(KOFIC,retries=4,timeout=60)).items():
             if id:=exact_match(kind,title,year,tmdb):
                 totals[id]['KOFIC Korean tickets']=max(n,totals[id].get('KOFIC Korean tickets',0))
         for title,year,n,url in DISNEY:
