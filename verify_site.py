@@ -19,10 +19,10 @@ def read_json(url):
         return json.load(response)
 
 
-def read_metas(url, kind):
+def read_metas(url, kind, shahid=False):
     metas = read_json(url).get('metas')
     if not isinstance(metas, list) or any(
-        not m.get('id', '').startswith('tt') or m.get('type') != kind or not m.get('name')
+        not re.fullmatch(r'(?:tt[0-9]+|n1shahid-[0-9]+)' if shahid else r'tt[0-9]+', m.get('id', '')) or m.get('type') != kind or not m.get('name')
         for m in metas
     ):
         raise ValueError('Invalid catalog metadata')
@@ -61,6 +61,9 @@ def verify(base, expected_version=None):
         raise ValueError('Unexpected addon manifest')
     for resource in manifest['resources']:
         if resource == 'catalog':
+            continue
+        if (resource.get('idPrefixes') == ['n1shahid-'] and resource.get('name') in ('meta', 'stream')
+                and set(resource.get('types', [])) <= {'series', 'movie', 'tv'}):
             continue
         if resource.get('name') != 'meta' or not resource.get('idPrefixes'):
             raise ValueError('Unexpected addon resource')
@@ -113,11 +116,18 @@ def verify(base, expected_version=None):
             raise ValueError('Unexpected change to Home catalog visibility')
         if network in COLLECTION_NETWORKS:
             collection_routes.setdefault(network, set()).add(key)
-        if key in seen or key[0] not in ('movie', 'series'):
+        if key in seen or key[0] not in (('movie', 'series', 'tv') if network == 'shahid' else ('movie', 'series')):
             raise ValueError('Invalid or duplicate catalog')
         seen.add(key)
         url = base + '/catalog/' + '/'.join(quote(part, safe='') for part in key)
-        metas = read_metas(url + '.json', key[0])
+        metas = read_metas(url + '.json', key[0], shahid=network == 'shahid')
+        if network == 'shahid' and metas and metas[0]['id'].startswith('n1shahid-'):
+            ident = metas[0]['id']
+            detail = read_json(f'{base}/meta/{key[0]}/{ident}.json')['meta']
+            streams = read_json(f'{base}/stream/{key[0]}/{ident}.json')['streams']
+            if (detail.get('id') != ident or not streams or
+                    not streams[0].get('externalUrl', '').startswith('https://shahid.mbc.net/ar/')):
+                raise ValueError('Missing official Shahid watch link')
         if not metas:
             raise ValueError('Catalog has no entries')
         if catalog['id'] in LIFETIME_IDS | {BOX_SPEC['id']}:

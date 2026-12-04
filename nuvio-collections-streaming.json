@@ -307,19 +307,19 @@
           {
             "addonId": "com.mynuvio.buildn1",
             "type": "series",
-            "catalogId": "shahid_home_gulf_series",
+            "catalogId": "shahid_top_arabic_series",
             "genre": null
           },
           {
             "addonId": "com.mynuvio.buildn1",
             "type": "series",
-            "catalogId": "shahid_home_arabic_drama",
+            "catalogId": "shahid_trending_arabic",
             "genre": null
           },
           {
             "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "shahid_home_arabic_comedy",
+            "type": "tv",
+            "catalogId": "shahid_live_mbc",
             "genre": null
           },
           {
@@ -330,20 +330,32 @@
           },
           {
             "addonId": "com.mynuvio.buildn1",
+            "type": "tv",
+            "catalogId": "shahid_live_fast",
+            "genre": null
+          },
+          {
+            "addonId": "com.mynuvio.buildn1",
+            "type": "tv",
+            "catalogId": "shahid_live_popular",
+            "genre": null
+          },
+          {
+            "addonId": "com.mynuvio.buildn1",
             "type": "series",
-            "catalogId": "shahid_top_arabic_series",
+            "catalogId": "shahid_vip_new",
             "genre": null
           },
           {
             "addonId": "com.mynuvio.buildn1",
             "type": "movie",
-            "catalogId": "shahid_top_arabic_movies",
+            "catalogId": "shahid_egyptian_movies",
             "genre": null
           },
           {
             "addonId": "com.mynuvio.buildn1",
             "type": "series",
-            "catalogId": "shahid_trending_arabic",
+            "catalogId": "shahid_home_gulf_series",
             "genre": null
           }
         ],
@@ -359,21 +371,21 @@
             "provider": "addon",
             "addonId": "com.mynuvio.buildn1",
             "type": "series",
-            "catalogId": "shahid_home_gulf_series",
+            "catalogId": "shahid_top_arabic_series",
             "genre": "None"
           },
           {
             "provider": "addon",
             "addonId": "com.mynuvio.buildn1",
             "type": "series",
-            "catalogId": "shahid_home_arabic_drama",
+            "catalogId": "shahid_trending_arabic",
             "genre": "None"
           },
           {
             "provider": "addon",
             "addonId": "com.mynuvio.buildn1",
-            "type": "series",
-            "catalogId": "shahid_home_arabic_comedy",
+            "type": "tv",
+            "catalogId": "shahid_live_mbc",
             "genre": "None"
           },
           {
@@ -386,22 +398,36 @@
           {
             "provider": "addon",
             "addonId": "com.mynuvio.buildn1",
+            "type": "tv",
+            "catalogId": "shahid_live_fast",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.mynuvio.buildn1",
+            "type": "tv",
+            "catalogId": "shahid_live_popular",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.mynuvio.buildn1",
             "type": "series",
-            "catalogId": "shahid_top_arabic_series",
+            "catalogId": "shahid_vip_new",
             "genre": "None"
           },
           {
             "provider": "addon",
             "addonId": "com.mynuvio.buildn1",
             "type": "movie",
-            "catalogId": "shahid_top_arabic_movies",
+            "catalogId": "shahid_egyptian_movies",
             "genre": "None"
           },
           {
             "provider": "addon",
             "addonId": "com.mynuvio.buildn1",
             "type": "series",
-            "catalogId": "shahid_trending_arabic",
+            "catalogId": "shahid_home_gulf_series",
             "genre": "None"
           }
         ]

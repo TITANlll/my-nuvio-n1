@@ -29,6 +29,7 @@ from urllib.error import HTTPError
 from http.client import IncompleteRead
 from arabic_details import title_details
 from browse_catalogs import BROWSE_GROUPS, BROWSE_PAGE_SIZE, build_browse_catalogs
+import shahid_public
 from shahid_home_rows import build_shahid_home_rows
 from netflix_home_rows import build_netflix_home_rows, build_netflix_release_rows
 from netflix_public_rows import build_public_netflix_rows
@@ -58,7 +59,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.21'
+ADDON_VERSION = '1.10.22'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -1234,7 +1235,7 @@ def attach_episode_preview(item, upcoming):
 def publish_catalog(stage, spec, rows):
     route = stage / 'catalog' / spec['type'] / spec['id']
     entry = {key: spec[key] for key in ('type', 'id', 'name')}
-    entry['name'] = COLLECTION_ROW_TITLES.get(spec['id'], spec['name'])
+    entry['name'] = spec['name'] if spec['mode'] == 'shahid_public' else COLLECTION_ROW_TITLES.get(spec['id'], spec['name'])
     # Keep every catalog addressable from collections, but off the default Home.
     entry['showInHome'] = spec['id'] in weekly_trakt.IDS | lifetime_viewers.IDS or spec['id'] == worldwide_box_office.SPEC['id']
     # Weekly rows use BetterPosters directly when the TV Home override is off.
@@ -1304,6 +1305,9 @@ def publish_collection_presets(stage, manifest):
                         if field == 'sources':
                             source = {'provider': 'addon', **source, 'genre': None}
                         ordered.append(source)
+                    if network == 'shahid' and any(c['id'] == 'shahid_live_mbc' for c in manifest['catalogs']):
+                        priority = {c['id']: i for i, c in enumerate(manifest['catalogs'])}
+                        ordered.sort(key=lambda source: priority.get(source['catalogId'], len(priority)))
                     if network == 'netflix':
                         leading = ('netflix_sa_top_movies', 'netflix_sa_top_series', 'netflix_sa_new',
                                    'netflix_sa_recent_series')
@@ -1324,7 +1328,23 @@ def safe_error(err):
     return type(err).__name__
 
 
-def main():
+def shahid_imdb(item, year):
+    if item['type'] == 'tv' or not year.isdecimal():
+        return None
+    movie = item['type'] == 'movie'
+    kind = 'movie' if movie else 'tv'
+    title = 'title' if movie else 'name'
+    date = 'release_date' if movie else 'first_air_date'
+    query = {'query': item['name'], 'language': 'ar-SA', 'year' if movie else 'first_air_date_year': year}
+    matches = [r for r in tmdb('/search/' + kind, query).get('results', [])
+               if r.get('original_language') == 'ar' and (r.get(date) or '')[:4] == year
+               and norm(item['name']) in (norm(r.get(title, '')), norm(r.get('original_' + title, '')))]
+    if len(matches) == 1:
+        return external_id(kind, matches[0]['id'])
+    return None
+
+
+def main(shahid=None):
     if not BASE.startswith('https://'):
         raise SystemExit('PAGE_URL must be your real public HTTPS website URL')
     if not (API_KEY or TOKEN):
@@ -1343,9 +1363,33 @@ def main():
         poster_cache={}
         detail_ids = defaultdict(set)
         planned=catalog_plan()
+        if shahid:
+            first = next(i for i, spec in enumerate(planned) if spec['group'] == shahid_public.GROUP)
+            planned = [spec for spec in planned if spec['group'] != shahid_public.GROUP]
+            planned[first:first] = shahid
+        stream_types = set()
         for spec in planned:
             try:
-                rows,reason=catalog(spec,netflix)
+                if spec['mode'] == 'shahid_public':
+                    rows = []
+                    for source in spec['cards']:
+                        item = source.copy()
+                        destination = item.pop('_official_url')
+                        imdb = shahid_imdb(item, item.pop('_production_year'))
+                        if imdb:
+                            item['id'] = imdb
+                            item.pop('behaviorHints')
+                            rows.append(item)
+                            continue
+                        kind, ident = item['type'], item['id']
+                        write_json(stage / 'meta' / kind / (ident + '.json'), {'meta': item})
+                        write_json(stage / 'stream' / kind / (ident + '.json'),
+                                   {'streams': [{'name': 'MBC شاهد', 'title': 'افتح في شاهد', 'externalUrl': destination}]})
+                        stream_types.add(kind)
+                        rows.append(item)
+                    reason = 'Shahid Saudi public editorial feed'
+                else:
+                    rows,reason=catalog(spec,netflix)
                 if rows:
                     rows = [item.copy() for item in rows if
                             16 not in item.get('_genre_ids', []) or
@@ -1433,6 +1477,11 @@ def main():
           'description':'Personal discovery catalogs. Genuine Netflix weekly positions, TMDB classifications, verified-only exclusives. No playback or subtitle streams. BetterPosters remains separate.',
           'types':['movie','series'],'resources':['catalog'],
           'catalogs':active,'behaviorHints':{'configurable':False}}
+        if stream_types:
+            manifest['types'] = sorted(set(manifest['types']) | stream_types)
+            for resource in ('meta', 'stream'):
+                manifest['resources'].append({'name': resource, 'types': sorted(stream_types), 'idPrefixes': ['n1shahid-']})
+            manifest['description'] = manifest['description'].replace('No playback or subtitle streams.', 'Official Shahid watch links.')
         for kind, ids in sorted(detail_ids.items()):
             if ids:
                 manifest['resources'].append({'name': 'meta', 'types': [kind], 'idPrefixes': sorted(ids)})
@@ -1440,7 +1489,7 @@ def main():
         publish_collection_presets(stage, manifest)
         write_json(stage/'status.json',{'built_utc':datetime.now(timezone.utc).isoformat(),
             'planned':len(planned),'original_planned':len(ALL),
-            'browse_planned':sum(s['group'] in BROWSE_GROUPS for s in planned),'shahid_home_planned':len(build_shahid_home_rows()),
+            'browse_planned':sum(s['group'] in BROWSE_GROUPS for s in planned),'shahid_home_planned':len(shahid or build_shahid_home_rows()),
             'netflix_home_planned':len(build_netflix_home_rows()),
             'netflix_release_planned':len(build_netflix_release_rows()),
             'netflix_public_planned':len(build_public_netflix_rows()),
@@ -1471,4 +1520,4 @@ def main():
         print('BUILT',len(active),'active of',len(planned),'planned; manifest',BASE+'/manifest.json')
 
 if __name__=='__main__':
-    main()
+    main(shahid_public.load(fetch))
