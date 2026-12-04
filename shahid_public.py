@@ -31,7 +31,7 @@ def request(fetch, path, payload):
                             retries=2, timeout=25))
 
 
-def card(item, kind, original_row):
+def card(item, kind, original_row, *, editorial=False):
     destination = (item.get('productUrl') or {}).get('url', '')
     parsed = urlsplit(destination)
     prefix = {'series': ('/ar/series/', '/ar/shows/'), 'movie': ('/ar/movies/', '/ar/player/movies/'),
@@ -44,7 +44,7 @@ def card(item, kind, original_row):
     if kind != 'tv':
         channels = {x.get('title') for x in item.get('channels', [])}
         dialect = (item.get('dialect') or {}).get('title', '').strip()
-        if dialect not in ARABIC or not (original_row or channels & {'Shahid Originals', 'Shahid Exclusives'}):
+        if dialect not in ARABIC or not (editorial or original_row or channels & {'Shahid Originals', 'Shahid Exclusives'}):
             return None
     elif item.get('productSubType') != 'LIVE_CHANNEL':
         return None
@@ -69,16 +69,41 @@ def load(fetch):
 
     def build(selection):
         row, suffix, kind = selection
-        payload = {'id': row['id'], 'displayedItems': 0, 'pageNumber': 0, 'pageSize': 40,
-                   'itemsRequestedStatic': bool(row['customAttributes'].get('itemsRequestedStatic'))}
-        data = request(fetch, 'carousel', payload)
-        if data.get('country') != 'SAU' or not data.get('success'):
-            raise ValueError('Missing Saudi editorial response')
         cards = {}
-        for product in data['editorialItems']:
-            meta = card(product.get('item') or {}, kind, suffix == 'vip_new')
-            if meta:
-                cards.setdefault(meta['id'], meta)
+        seen = set()
+        ranked = suffix.startswith('top_arabic_')
+        displayed = 0
+        for page in range(1 if ranked or kind == 'tv' else 3):
+            payload = {'id': row['id'], 'displayedItems': displayed, 'pageNumber': page, 'pageSize': 40,
+                       'itemsRequestedStatic': bool(row.get('customAttributes', {}).get('itemsRequestedStatic'))}
+            data = request(fetch, 'carousel', payload)
+            if data.get('country') != 'SAU' or not data.get('success'):
+                if page:
+                    break  # Optional additional page; retain verified first page.
+                raise ValueError('Missing Saudi editorial response')
+            products = data.get('editorialItems', [])
+            fresh = 0
+            for rank, product in enumerate(products, 1):
+                if ranked and rank > 10:
+                    break
+                raw = product.get('item') or {}
+                raw_id = raw.get('id')
+                if raw_id in seen:
+                    continue
+                seen.add(raw_id)
+                fresh += 1
+                # General editorial rows may include Arabic licensed titles.
+                # The dedicated Originals row is still sourced only from Shahid Originals.
+                meta = card(raw, kind, suffix == 'vip_new', editorial=suffix != 'vip_new')
+                if meta:
+                    if ranked:
+                        meta['description'] = f"المركز {rank} في قائمة شاهد الرسمية · " + meta['description']
+                    cards.setdefault(meta['id'], meta)
+                if len(cards) >= 40:
+                    break
+            displayed += len(products)
+            if not fresh or len(cards) >= 40:
+                break
         name = row['displaytext']
         if suffix.startswith('top_arabic_'):
             name += ' · أعمال شاهد العربية'
