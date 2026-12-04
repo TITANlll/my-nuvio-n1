@@ -9,8 +9,7 @@ import weekly_trakt
 import worldwide_box_office
 
 class HomeTrailerTests(unittest.TestCase):
-    def test_only_requested_catalogs_strip_trailers(self):
-        self.assertEqual(g.TRAILER_FREE_HOME_IDS, {'n1_lifetime_movies','n1_lifetime_series','n1_worldwide_box_office'})
+    def test_home_catalogs_keep_supplied_trailers(self):
         original = {'id':'tt123','poster':'https://example.com/poster.jpg','background':'https://example.com/background.jpg','trailers':[{'source':'test'}],'trailerStreams':[{'url':'test'}],'trailerUrl':'test','_trailer_language':'ar-SA'}
         with tempfile.TemporaryDirectory() as tmp:
             stage = Path(tmp)
@@ -21,10 +20,6 @@ class HomeTrailerTests(unittest.TestCase):
                 self.assertTrue(entry['showInHome'])
                 self.assertEqual(actual['background'],original['background'])
                 self.assertTrue(actual['poster'])
-                if spec['id'] in g.TRAILER_FREE_HOME_IDS:
-                    self.assertEqual(actual['poster'],original['poster'])
-                    self.assertFalse(any(k in actual for k in g.TRAILER_FIELDS))
-                else:
-                    self.assertEqual(actual['trailers'],original['trailers'])
-                    self.assertEqual(actual['trailerStreams'],original['trailerStreams'])
+                self.assertEqual(actual['trailers'],original['trailers'])
+                self.assertEqual(actual['trailerStreams'],original['trailerStreams'])
                 self.assertEqual(row['trailers'], original['trailers'])

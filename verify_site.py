@@ -121,8 +121,8 @@ def verify(base, expected_version=None):
         if not metas:
             raise ValueError('Catalog has no entries')
         if catalog['id'] in LIFETIME_IDS | {BOX_SPEC['id']}:
-            if any(any(field in meta for field in ('trailers', 'trailerStreams', 'trailer', 'trailerUrl', 'trailer_url', '_trailer_language')) for meta in metas):
-                raise ValueError('Trailer metadata present in trailer-free Home catalog')
+            if not any(meta.get('trailers') for meta in metas):
+                raise ValueError(f"No Home trailers in {catalog['id']}")
         if catalog['id'] in LIFETIME_IDS:
             if len(metas) != 100 or len({m['id'] for m in metas}) != 100:
                 raise ValueError('Incomplete lifetime chart')

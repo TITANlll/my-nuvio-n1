@@ -58,9 +58,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.20'
-TRAILER_FREE_HOME_IDS = frozenset(lifetime_viewers.IDS | {worldwide_box_office.SPEC['id']})
-TRAILER_FIELDS = ('trailers', 'trailerStreams', 'trailer', 'trailerUrl', 'trailer_url', '_trailer_language')
+ADDON_VERSION = '1.10.21'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -1233,15 +1231,7 @@ def attach_episode_preview(item, upcoming):
             item['trailers'] = [{'source': key, 'type': 'Trailer'}]
 
 
-def strip_catalog_trailers(spec, rows):
-    """Suppress only N1-supplied trailers, never global title metadata."""
-    if spec['id'] in TRAILER_FREE_HOME_IDS:
-        return [{key: value for key, value in item.items() if key not in TRAILER_FIELDS} for item in rows]
-    return rows
-
-
 def publish_catalog(stage, spec, rows):
-    rows = strip_catalog_trailers(spec, rows)
     route = stage / 'catalog' / spec['type'] / spec['id']
     entry = {key: spec[key] for key in ('type', 'id', 'name')}
     entry['name'] = COLLECTION_ROW_TITLES.get(spec['id'], spec['name'])
@@ -1364,7 +1354,6 @@ def main():
                         item.pop('_genre_ids', None)
                         item.pop('_original_language', None)
                 if rows:
-                    rows = strip_catalog_trailers(spec, rows)
                     arabic = []
                     if spec['id'].startswith(('shahid_', 'netflix_')):
                         arabic = [item for item in rows if item.get('_trailer_language') == 'ar-SA'
@@ -1372,7 +1361,7 @@ def main():
                     if spec['group'] == 'Turkish Content':
                         with ThreadPoolExecutor(max_workers=6) as pool:
                             list(pool.map(attach_turkish_trailer, rows))
-                    elif spec['id'].startswith('netflix_'):
+                    elif spec['id'].startswith('netflix_') or spec['mode'] in ('trakt_lifetime', 'box_office'):
                         with ThreadPoolExecutor(max_workers=6) as pool:
                             list(pool.map(attach_netflix_trailer, rows))
                     else:
