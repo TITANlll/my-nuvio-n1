@@ -76,7 +76,14 @@ def load(fetch):
         for page in range(1 if ranked or kind == 'tv' else 3):
             payload = {'id': row['id'], 'displayedItems': displayed, 'pageNumber': page, 'pageSize': 40,
                        'itemsRequestedStatic': bool(row.get('customAttributes', {}).get('itemsRequestedStatic'))}
-            data = request(fetch, 'carousel', payload)
+            try:
+                data = request(fetch, 'carousel', payload)
+            except (OSError, ValueError) as err:
+                if not page:
+                    raise
+                # A rejected or unavailable optional page must not erase the first page.
+                print('Shahid optional page unavailable: ' + type(err).__name__, flush=True)
+                break
             if data.get('country') != 'SAU' or not data.get('success'):
                 if page:
                     break  # Optional additional page; retain verified first page.
