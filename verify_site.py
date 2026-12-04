@@ -3,6 +3,7 @@ import json
 import sys
 import argparse
 from weekly_trakt import IDS as WEEKLY_IDS
+from lifetime_viewers import IDS as LIFETIME_IDS
 from worldwide_box_office import SPEC as BOX_SPEC
 import re
 from urllib.parse import quote
@@ -86,7 +87,9 @@ def verify(base, expected_version=None):
         if paginated != browse_totals.keys():
             raise ValueError('Unexpected pagination scope')
     expected_home = set(WEEKLY_IDS)
-    if expected_version in ('1.10.15', '1.10.16', '1.10.17'):
+    if expected_version == '1.10.18':
+        expected_home.update(LIFETIME_IDS)
+    if expected_version in ('1.10.15', '1.10.16', '1.10.17', '1.10.18'):
         status = read_json(base + '/status.json')['catalogs']
         box = next((s for s in status if s['id'] == BOX_SPEC['id']), None)
         if not box or box['status'] not in ('held', 'active'):
@@ -95,14 +98,14 @@ def verify(base, expected_version=None):
             expected_home.add(BOX_SPEC['id'])
         elif any(c['id'] == BOX_SPEC['id'] for c in catalogs):
             raise ValueError('Unverified box office must not be published')
-    if expected_version in ('1.10.13', '1.10.15', '1.10.16', '1.10.17') and {c['id'] for c in catalogs if c.get('showInHome') is True} != expected_home:
+    if expected_version in ('1.10.13', '1.10.15', '1.10.16', '1.10.17', '1.10.18') and {c['id'] for c in catalogs if c.get('showInHome') is True} != expected_home:
         raise ValueError('Unexpected Home catalog set')
     seen = set()
     collection_routes = {}
     for catalog in catalogs:
         key = (catalog['type'], catalog['id'])
         network = collection_network(catalog['id'])
-        collection_only = (catalog['id'] not in expected_home if expected_version in ('1.10.13', '1.10.15', '1.10.16', '1.10.17')
+        collection_only = (catalog['id'] not in expected_home if expected_version in ('1.10.13', '1.10.15', '1.10.16', '1.10.17', '1.10.18')
                            else network in COLLECTION_NETWORKS or key in browse_totals)
         if collection_only and catalog.get('showInHome') is not False:
             raise ValueError('Network catalog still appears on Home')
@@ -117,6 +120,20 @@ def verify(base, expected_version=None):
         metas = read_metas(url + '.json', key[0])
         if not metas:
             raise ValueError('Catalog has no entries')
+        if catalog['id'] in LIFETIME_IDS:
+            if len(metas) != 100 or len({m['id'] for m in metas}) != 100:
+                raise ValueError('Incomplete lifetime chart')
+            counts = []
+            for rank, meta in enumerate(metas, 1):
+                match = re.match(r'#(\d+) · ([0-9,]+) Trakt all-time viewers', meta.get('description', ''))
+                if not match or int(match[1]) != rank or not meta.get('poster', '').startswith(base + '/lifetime-posters/'):
+                    raise ValueError('Invalid lifetime rank, source or poster')
+                counts.append(int(match[2].replace(',', '')))
+            if counts != sorted(counts, reverse=True) or min(counts) <= 0:
+                raise ValueError('Lifetime counts out of order')
+            with urlopen(metas[0]['poster'], timeout=30) as image:
+                if image.status != 200 or image.read(2) != b'\xff\xd8':
+                    raise ValueError('Lifetime poster unavailable')
         if catalog['id'] == BOX_SPEC['id']:
             if len(metas) > 50 or len({m['id'] for m in metas}) != len(metas):
                 raise ValueError('Invalid box office catalog size')
