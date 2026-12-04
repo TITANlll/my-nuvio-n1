@@ -59,3 +59,36 @@ class ShahidPublicTests(unittest.TestCase):
         with patch.object(generate, 'tmdb', return_value={'external_ids': {'imdb_id': 'tt999'}}):
             self.assertIsNone(generate.shahid_enrich(item, 1))
         self.assertNotIn('cast', item)
+
+    def test_mirror_retains_original_chart_even_when_language_differs(self):
+        item = {'id': 44, 'title': 'عمل', 'dialect': {'title': 'مدبلج إلى السورية'},
+                'productUrl': {'url': 'https://shahid.mbc.net/ar/series/show/series-44'}}
+        self.assertIsNotNone(card(item, 'series', False, mirror=True))
+        self.assertIsNone(card(item, 'series', False))
+
+    def test_tmdb_only_identity_is_not_discarded(self):
+        record = {'id': 307825, 'name': 'عنبر الموت', 'original_name': 'عنبر الموت',
+                  'first_air_date': '2026-01-01'}
+        with patch.object(generate, 'tmdb', return_value={'results': [record]}), patch.object(generate, 'external_id', return_value=None):
+            self.assertEqual(generate.shahid_match({'type': 'series', 'name': 'عنبر الموت'}, '2026'),
+                             (307825, 'tmdb:307825'))
+
+    def test_ambiguous_matches_never_guess(self):
+        record = {'id': 1, 'name': 'عمل', 'original_name': 'عمل',
+                  'first_air_date': '2026-01-01'}
+        with patch.object(generate, 'tmdb', return_value={'results': [record, dict(record, id=2)]}):
+            self.assertIsNone(generate.shahid_match({'type': 'series', 'name': 'عمل'}, '2026'))
+
+    def test_tmdb_only_movie_details(self):
+        item = {'id': 'tmdb:123', 'type': 'movie', 'name': 'عمل'}
+        record = {'id': 123, 'external_ids': {}, 'overview': 'Summary',
+                  'credits': {'cast': [{'name': 'Actor'}]}, 'videos': {'results': []}}
+        with patch.object(generate, 'tmdb', return_value=record), patch.object(generate, 'netflix_trailer', return_value=None):
+            detail = generate.shahid_enrich(item, 123)
+        self.assertEqual(detail['id'], 'tmdb:123')
+        self.assertEqual(detail['cast'], ['Actor'])
+        self.assertEqual(detail['tmdbId'], 123)
+
+    def test_live_rows_are_not_requested(self):
+        from shahid_public import SOURCES
+        self.assertTrue(all(kind in ('movie', 'series') for _, kind in SOURCES.values()))

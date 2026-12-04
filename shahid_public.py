@@ -9,9 +9,6 @@ GROUP = 'Shahid Arabic Exclusives'
 SOURCES = {
     'RecentContent-Dialect-All-All-Saudi': ('home_saudi_series', 'series'),
     'RecentContent-All-All-Originals': ('vip_new', 'series'),
-    'Editorial-MBCLiveChannels-All-All': ('live_mbc', 'tv'),
-    'Editorial-FastChannels-All-All': ('live_fast', 'tv'),
-    'Editorial-TopChannels-All-All': ('live_popular', 'tv'),
     'Trends-MostWatched-SERIES-ALL-ALL': ('top_arabic_series', 'series'),
     'Trends-MostWatched-MOVIES-ALL-ALL': ('top_arabic_movies', 'movie'),
     'RecentContent-All-All': ('trending_arabic', 'series'),
@@ -31,7 +28,7 @@ def request(fetch, path, payload):
                             retries=2, timeout=25))
 
 
-def card(item, kind, original_row, *, editorial=False):
+def card(item, kind, original_row, *, editorial=False, mirror=False):
     destination = (item.get('productUrl') or {}).get('url', '')
     parsed = urlsplit(destination)
     prefix = {'series': ('/ar/series/', '/ar/shows/'), 'movie': ('/ar/movies/', '/ar/player/movies/'),
@@ -44,7 +41,7 @@ def card(item, kind, original_row, *, editorial=False):
     if kind != 'tv':
         channels = {x.get('title') for x in item.get('channels', [])}
         dialect = (item.get('dialect') or {}).get('title', '').strip()
-        if dialect not in ARABIC or not (editorial or original_row or channels & {'Shahid Originals', 'Shahid Exclusives'}):
+        if not mirror and (dialect not in ARABIC or not (editorial or original_row or channels & {'Shahid Originals', 'Shahid Exclusives'})):
             return None
     elif item.get('productSubType') != 'LIVE_CHANNEL':
         return None
@@ -54,7 +51,8 @@ def card(item, kind, original_row, *, editorial=False):
     return {'id': ident, 'type': kind, 'name': item['title'], 'poster': artwork,
             'description': item.get('shortDescription') or item.get('description') or '',
             'behaviorHints': {'defaultVideoId': ident},
-            '_production_year': str(item.get('productionDate') or '')[:4],
+            '_production_year': str(item.get('productionDate') or item.get('productionYear') or item.get('releaseYear') or '')[:4],
+            '_aliases': [v for v in (item.get('titleEn'), item.get('englishTitle'), item.get('originalTitle')) if isinstance(v, str) and v.strip()],
             '_official_url': parsed._replace(path=quote(parsed.path, safe='/%:-')).geturl()}
 
 
@@ -101,7 +99,7 @@ def load(fetch):
                 fresh += 1
                 # General editorial rows may include Arabic licensed titles.
                 # The dedicated Originals row is still sourced only from Shahid Originals.
-                meta = card(raw, kind, suffix == 'vip_new', editorial=suffix != 'vip_new')
+                meta = card(raw, kind, suffix == 'vip_new', editorial=suffix != 'vip_new', mirror=True)
                 if meta:
                     if ranked:
                         meta['description'] = f"المركز {rank} في قائمة شاهد الرسمية · " + meta['description']
@@ -112,14 +110,11 @@ def load(fetch):
             if not fresh or len(cards) >= 40:
                 break
         name = row['displaytext']
-        if suffix.startswith('top_arabic_'):
-            name += ' · أعمال شاهد العربية'
         return {'id': 'shahid_' + suffix, 'type': kind, 'name': name,
                 'group': GROUP, 'mode': 'shahid_public', 'cards': list(cards.values())}
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         rows = [s for s in pool.map(build, selected) if s['cards']]
-    if not any(s['type'] != 'tv' for s in rows) or not any(s['type'] == 'tv' for s in rows):
-        raise ValueError('Missing Shahid editorial titles or live channels')
-    rows.sort(key=lambda s: s['id'] != 'shahid_home_saudi_series')
+    if not rows or not any(s['type'] == 'series' for s in rows) or not any(s['type'] == 'movie' for s in rows):
+        raise ValueError('Missing Shahid on-demand editorial titles')
     return rows
