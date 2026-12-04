@@ -86,3 +86,53 @@ def style_posters(stage, rows, base, fetch, pattern=''):
         filename = f"{meta['id']}-{fingerprint}.jpg"
         canvas.save(folder / filename, 'JPEG', quality=86, optimize=True)
         meta['poster'] = f'{base}/lifetime-posters/{filename}'
+
+
+def restore_previous(stage, spec, base, fetch):
+    """Copy the last published validated ranking and its own immutable artwork."""
+    from concurrent.futures import ThreadPoolExecutor
+    from PIL import Image
+    if spec['id'] not in IDS or spec['type'] not in ('movie', 'series'):
+        raise ValueError('Unexpected snapshot catalog')
+    base = base.rstrip('/')
+    if base != 'https://titanlll.github.io/my-nuvio-n1':
+        raise ValueError('Snapshot origin not approved')
+    status = json.loads(fetch(base + '/status.json'))
+    previous = next((s for s in status['catalogs'] if s['id'] == spec['id']
+                     and s['type'] == spec['type'] and s['status'] == 'active'), None)
+    if not previous or previous['entries'] != LIMIT:
+        raise ValueError('No complete previous ranking')
+    rows = json.loads(fetch(f"{base}/catalog/{spec['type']}/{spec['id']}.json"))['metas']
+    if len(rows) != LIMIT or len({r['id'] for r in rows}) != LIMIT:
+        raise ValueError('Incomplete previous ranking')
+    counts = []
+    assets = {}
+    unit = 'covered viewings' if spec['type'] == 'movie' else 'season-equivalent views'
+    for rank, row in enumerate(rows, 1):
+        ident = row['id']
+        match = re.match(r'#(\d+) · ([0-9,]+) ' + unit + r' \(partial coverage; not worldwide totals\)', row.get('description', ''))
+        if not re.fullmatch(r'tt[0-9]+', ident) or row['type'] != spec['type'] or not row.get('name') or not match or int(match[1]) != rank:
+            raise ValueError('Previous ranking failed validation')
+        counts.append(int(match[2].replace(',', '')))
+        poster = row.get('poster', '')
+        prefix = base + '/lifetime-posters/'
+        if not poster.startswith(prefix) or not re.fullmatch(re.escape(ident) + r'-[a-f0-9]{16}\.jpg', poster[len(prefix):]):
+            raise ValueError('Untrusted previous poster')
+        assets[poster[len(prefix):]] = poster
+    if counts != sorted(counts, reverse=True) or min(counts) <= 0 or not any(r.get('trailers') for r in rows):
+        raise ValueError('Previous ranking order or trailers invalid')
+    folder = stage / 'lifetime-posters'
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def copy_asset(pair):
+        name, url = pair
+        raw = fetch(url, retries=4, timeout=45)
+        with Image.open(BytesIO(raw)) as image:
+            if image.format != 'JPEG' or image.size != (400, 600):
+                raise ValueError('Previous poster invalid')
+            image.verify()
+        (folder / name).write_bytes(raw)
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(copy_asset, assets.items()))
+    return rows, previous.get('source_built_utc') or status['built_utc']

@@ -59,7 +59,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.24'
+ADDON_VERSION = '1.10.25'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -1541,6 +1541,24 @@ def main(shahid=None):
                                'entries':len(rows or []),'reason':reason})
                 print(f"{state:8} {spec['name']}: {len(rows or [])}",flush=True)
             except Exception as err:
+                if spec['mode'] == 'trakt_lifetime' and isinstance(err, (OSError, IncompleteRead, EOFError, ValueError)):
+                    # Required source data failed: preserve the exact last published chart,
+                    # including trailers, view counts and every generated poster.
+                    try:
+                        rows, source_built = lifetime_viewers.restore_previous(stage, spec, BASE, fetch)
+                        active.append(publish_catalog(stage, spec, rows))
+                        status.append({'id': spec['id'], 'type': spec['type'],
+                                       'section': spec['group'], 'catalog': spec['name'],
+                                       'status': 'active', 'entries': len(rows),
+                                       'refresh_state': 'retained_previous',
+                                       'source_built_utc': source_built,
+                                       'reason': 'Last verified ranking retained after ' + safe_error(err)})
+                        print('Retained previous verified ranking: ' + spec['id'], flush=True)
+                        continue
+                    except Exception as fallback_error:
+                        raise SystemExit('Previous ranking recovery failed (' + spec['id'] + '): '
+                                         + safe_error(fallback_error)
+                                         + '; keeping previous site') from None
                 if spec['mode'] == 'box_office':
                     # Never keep or substitute the former TMDB revenue chart.
                     status.append({'id':spec['id'],'type':spec['type'],'section':spec['group'],
