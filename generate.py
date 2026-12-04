@@ -59,7 +59,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.23'
+ADDON_VERSION = '1.10.24'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -1305,7 +1305,7 @@ def publish_collection_presets(stage, manifest):
                         if field == 'sources':
                             source = {'provider': 'addon', **source, 'genre': None}
                         ordered.append(source)
-                    if network == 'shahid' and any(c['id'] == 'shahid_live_mbc' for c in manifest['catalogs']):
+                    if network == 'shahid':
                         priority = {c['id']: i for i, c in enumerate(manifest['catalogs'])}
                         ordered.sort(key=lambda source: priority.get(source['catalogId'], len(priority)))
                     if network == 'netflix':
@@ -1329,27 +1329,38 @@ def safe_error(err):
 
 
 def shahid_match(item, year):
-    if item['type'] == 'tv' or not year.isdecimal():
+    if item['type'] not in ('movie', 'series'):
         return None
     movie = item['type'] == 'movie'
     kind = 'movie' if movie else 'tv'
     title = 'title' if movie else 'name'
     date = 'release_date' if movie else 'first_air_date'
-    query = {'query': item['name'], 'language': 'ar-SA', 'year' if movie else 'first_air_date_year': year}
-    matches = [r for r in tmdb('/search/' + kind, query).get('results', [])
-               if r.get('original_language') == 'ar' and (r.get(date) or '')[:4] == year
-               and norm(item['name']) in (norm(r.get(title, '')), norm(r.get('original_' + title, '')))]
+    names = list(dict.fromkeys([item['name'], *item.get('_aliases', [])]))
+    normalized = {norm(n) for n in names if norm(n)}
+    if not year.isdecimal() and len(normalized) < 2:
+        return None
+    candidates = {}
+    for name in names:
+        for language in ('ar-SA', 'en-US'):
+            query = {'query': name, 'language': language}
+            if year.isdecimal():
+                query['year' if movie else 'first_air_date_year'] = year
+            for r in tmdb('/search/' + kind, query).get('results', []):
+                if not r.get('id') or (year.isdecimal() and (r.get(date) or '')[:4] != year):
+                    continue
+                aliases = {norm(r.get(title) or ''), norm(r.get('original_' + title) or '')}
+                if normalized & aliases - {''}:
+                    candidates.setdefault(r['id'], set()).update(normalized & aliases - {''})
+    matches = [ident for ident, evidence in candidates.items() if year.isdecimal() or len(evidence) >= 2]
     if len(matches) == 1:
-        tmdb_id = matches[0]['id']
-        imdb = external_id(kind, tmdb_id)
-        if imdb:
-            return tmdb_id, imdb
+        tmdb_id = matches[0]
+        return tmdb_id, external_id(kind, tmdb_id) or f'tmdb:{tmdb_id}'
     return None
 
 
 def shahid_imdb(item, year):
     match = shahid_match(item, year)
-    return match[1] if match else None
+    return match[1] if match and match[1].startswith('tt') else None
 
 
 def shahid_enrich(item, tmdb_id):
@@ -1359,7 +1370,10 @@ def shahid_enrich(item, tmdb_id):
         'language': 'ar-SA', 'append_to_response': 'external_ids,credits,images,videos',
         'include_image_language': 'ar,en,null',
     })
-    if record.get('external_ids', {}).get('imdb_id') != item['id']:
+    if item['id'].startswith('tmdb:'):
+        if record.get('id') != tmdb_id or item['id'] != f'tmdb:{tmdb_id}':
+            return None
+    elif record.get('external_ids', {}).get('imdb_id') != item['id']:
         return None
     for field, path, size in (('poster', 'poster_path', 'w500'),
                               ('background', 'backdrop_path', 'w1280')):
@@ -1388,6 +1402,9 @@ def shahid_enrich(item, tmdb_id):
     detail = title_details(source, tmdb_id, tmdb, record=record)
     if detail:
         detail['description'] = item['description']
+        if record.get('external_ids', {}).get('tvdb_id'):
+            detail['tvdbId'] = record['external_ids']['tvdb_id']
+        detail['tmdbId'] = tmdb_id
     return detail
 
 
@@ -1422,11 +1439,19 @@ def main(shahid=None):
                     for source in spec['cards']:
                         item = source.copy()
                         destination = item.pop('_official_url')
-                        match = shahid_match(item, item.pop('_production_year'))
+                        year = item.pop('_production_year')
+                        try:
+                            match = shahid_match(item, year)
+                        except (HTTPError, OSError, ValueError, KeyError) as err:
+                            print('Shahid match unavailable: ' + safe_error(err), flush=True)
+                            match = None
+                        item.pop('_aliases', None)
                         if match:
                             tmdb_id, imdb = match
                             item['id'] = imdb
                             item.pop('behaviorHints', None)
+                            if imdb.startswith('tt') and BETTERPOSTERS_PATTERN and any(p in BETTERPOSTERS_PATTERN for p in ('{imdb_id}', '{id}')):
+                                item['poster'] = BETTERPOSTERS_PATTERN.replace('{imdb_id}', imdb).replace('{id}', imdb)
                             try:
                                 detail = shahid_enrich(item, tmdb_id)
                             except (HTTPError, OSError, ValueError, KeyError) as err:
