@@ -5,6 +5,7 @@ from hashlib import sha256
 from io import BytesIO
 from urllib.parse import urlencode
 from urllib.error import HTTPError
+from http.client import IncompleteRead
 
 DEFINITIONS = [
     dict(id='n1_lifetime_movies', name='Most Watched Movies — Covered Views', type='movie', group='Lifetime Viewers', mode='trakt_lifetime'),
@@ -71,7 +72,7 @@ def style_posters(stage, rows, base, fetch, pattern=''):
             raw = fetch(source, retries=1, timeout=15)
             with Image.open(BytesIO(raw)) as image:
                 canvas = ImageOps.fit(image.convert('RGB'), (400, 600), method=Image.Resampling.LANCZOS)
-        except (OSError, ValueError):
+        except (OSError, ValueError, IncompleteRead):
             raw = fetch(fallback)
             with Image.open(BytesIO(raw)) as image:
                 canvas = ImageOps.fit(image.convert('RGB'), (400, 600), method=Image.Resampling.LANCZOS)
