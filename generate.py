@@ -59,7 +59,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.22'
+ADDON_VERSION = '1.10.23'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -1328,7 +1328,7 @@ def safe_error(err):
     return type(err).__name__
 
 
-def shahid_imdb(item, year):
+def shahid_match(item, year):
     if item['type'] == 'tv' or not year.isdecimal():
         return None
     movie = item['type'] == 'movie'
@@ -1340,8 +1340,55 @@ def shahid_imdb(item, year):
                if r.get('original_language') == 'ar' and (r.get(date) or '')[:4] == year
                and norm(item['name']) in (norm(r.get(title, '')), norm(r.get('original_' + title, '')))]
     if len(matches) == 1:
-        return external_id(kind, matches[0]['id'])
+        tmdb_id = matches[0]['id']
+        imdb = external_id(kind, tmdb_id)
+        if imdb:
+            return tmdb_id, imdb
     return None
+
+
+def shahid_imdb(item, year):
+    match = shahid_match(item, year)
+    return match[1] if match else None
+
+
+def shahid_enrich(item, tmdb_id):
+    """Preserve Shahid artwork and order; enrich only a confirmed IMDb identity."""
+    kind = 'movie' if item['type'] == 'movie' else 'tv'
+    record = tmdb(f'/{kind}/{tmdb_id}', {
+        'language': 'ar-SA', 'append_to_response': 'external_ids,credits,images,videos',
+        'include_image_language': 'ar,en,null',
+    })
+    if record.get('external_ids', {}).get('imdb_id') != item['id']:
+        return None
+    for field, path, size in (('poster', 'poster_path', 'w500'),
+                              ('background', 'backdrop_path', 'w1280')):
+        if not item.get(field) and record.get(path):
+            item[field] = f'https://image.tmdb.org/t/p/{size}' + record[path]
+    release = record.get('release_date' if kind == 'movie' else 'first_air_date')
+    if release:
+        item['releaseInfo'] = release[:4]
+    if not item.get('description'):
+        item['description'] = record.get('overview') or ''
+    item['genres'] = [g['name'] for g in record.get('genres', []) if g.get('name')]
+    credits = record.get('credits', {})
+    item['cast'] = [c['name'] for c in credits.get('cast', [])[:20] if c.get('name')]
+    item['director'] = [c['name'] for c in credits.get('crew', [])
+                        if c.get('job') == 'Director' and c.get('name')]
+    key = official_trailer_key(record.get('videos', {}))
+    if not key:
+        key = netflix_trailer(kind, tmdb_id, 'ar-SA')
+    if key:
+        item['trailers'] = [{'source': key, 'type': 'Trailer'}]
+        item['trailerStreams'] = [{'ytId': key, 'title': 'Official Trailer'}]
+    # Detail metadata must not be conditional on a trailer being available.
+    # If the episode list is incomplete, use existing IMDb metadata providers.
+    source = dict(item)
+    source.setdefault('trailers', [])
+    detail = title_details(source, tmdb_id, tmdb, record=record)
+    if detail:
+        detail['description'] = item['description']
+    return detail
 
 
 def main(shahid=None):
@@ -1375,10 +1422,21 @@ def main(shahid=None):
                     for source in spec['cards']:
                         item = source.copy()
                         destination = item.pop('_official_url')
-                        imdb = shahid_imdb(item, item.pop('_production_year'))
-                        if imdb:
+                        match = shahid_match(item, item.pop('_production_year'))
+                        if match:
+                            tmdb_id, imdb = match
                             item['id'] = imdb
-                            item.pop('behaviorHints')
+                            item.pop('behaviorHints', None)
+                            try:
+                                detail = shahid_enrich(item, tmdb_id)
+                            except (HTTPError, OSError, ValueError, KeyError) as err:
+                                # Optional enrichment must not discard the official catalog card.
+                                print('Shahid metadata unavailable: ' + safe_error(err), flush=True)
+                                detail = None
+                            if detail and imdb not in detail_ids[item['type']]:
+                                write_json(stage / 'meta' / item['type'] / (imdb + '.json'),
+                                           {'meta': detail})
+                                detail_ids[item['type']].add(imdb)
                             rows.append(item)
                             continue
                         kind, ident = item['type'], item['id']
