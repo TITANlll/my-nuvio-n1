@@ -22,7 +22,7 @@ def read_json(url):
 def read_metas(url, kind, shahid=False):
     metas = read_json(url).get('metas')
     if not isinstance(metas, list) or any(
-        not re.fullmatch(r'(?:tt[0-9]+|n1shahid-[0-9]+)' if shahid else r'tt[0-9]+', m.get('id', '')) or m.get('type') != kind or not m.get('name')
+        not re.fullmatch(r'(?:tt[0-9]+|tmdb:[0-9]+|n1shahid-[0-9]+)' if shahid else r'tt[0-9]+', m.get('id', '')) or m.get('type') != kind or not m.get('name')
         for m in metas
     ):
         raise ValueError('Invalid catalog metadata')
