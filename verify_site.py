@@ -125,7 +125,7 @@ def verify(base, expected_version=None):
                 raise ValueError('Incomplete lifetime chart')
             counts = []
             for rank, meta in enumerate(metas, 1):
-                match = re.match(r'#(\d+) · ([0-9,]+) Trakt all-time viewers', meta.get('description', ''))
+                match = re.match(r'#(\d+) · ([0-9,]+) (?:covered viewings|season-equivalent views)', meta.get('description', ''))
                 if not match or int(match[1]) != rank or not meta.get('poster', '').startswith(base + '/lifetime-posters/'):
                     raise ValueError('Invalid lifetime rank, source or poster')
                 counts.append(int(match[2].replace(',', '')))

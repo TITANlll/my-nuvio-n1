@@ -58,7 +58,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.18'
+ADDON_VERSION = '1.10.19'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -1349,7 +1349,7 @@ def main():
                 if rows:
                     rows = [item.copy() for item in rows if
                             16 not in item.get('_genre_ids', []) or
-                            ((spec.get('browse_label') == 'Animation' or spec['mode'] == 'box_office') and item.get('_original_language') != 'ja')]
+                            ((spec.get('browse_label') == 'Animation' or spec['mode'] in ('box_office', 'trakt_lifetime')) and item.get('_original_language') != 'ja')]
                     for item in rows:
                         item.pop('_genre_ids', None)
                         item.pop('_original_language', None)
