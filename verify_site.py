@@ -89,10 +89,14 @@ def verify(base, expected_version=None):
         }
         if paginated != browse_totals.keys():
             raise ValueError('Unexpected pagination scope')
+    # Since 1.10.19 all non-ranked rows are deliberately collection-only.
+    modern_home = bool(expected_version and re.fullmatch(r'\d+\.\d+\.\d+', expected_version)
+                       and tuple(map(int, expected_version.split('.'))) >= (1, 10, 19))
+    strict_home = modern_home or expected_version in ('1.10.13', '1.10.15', '1.10.16', '1.10.17', '1.10.18')
     expected_home = set(WEEKLY_IDS)
-    if expected_version == '1.10.18':
+    if modern_home or expected_version == '1.10.18':
         expected_home.update(LIFETIME_IDS)
-    if expected_version in ('1.10.15', '1.10.16', '1.10.17', '1.10.18'):
+    if modern_home or expected_version in ('1.10.15', '1.10.16', '1.10.17', '1.10.18'):
         status = read_json(base + '/status.json')['catalogs']
         box = next((s for s in status if s['id'] == BOX_SPEC['id']), None)
         if not box or box['status'] not in ('held', 'active'):
@@ -101,14 +105,14 @@ def verify(base, expected_version=None):
             expected_home.add(BOX_SPEC['id'])
         elif any(c['id'] == BOX_SPEC['id'] for c in catalogs):
             raise ValueError('Unverified box office must not be published')
-    if expected_version in ('1.10.13', '1.10.15', '1.10.16', '1.10.17', '1.10.18') and {c['id'] for c in catalogs if c.get('showInHome') is True} != expected_home:
+    if strict_home and {c['id'] for c in catalogs if c.get('showInHome') is True} != expected_home:
         raise ValueError('Unexpected Home catalog set')
     seen = set()
     collection_routes = {}
     for catalog in catalogs:
         key = (catalog['type'], catalog['id'])
         network = collection_network(catalog['id'])
-        collection_only = (catalog['id'] not in expected_home if expected_version in ('1.10.13', '1.10.15', '1.10.16', '1.10.17', '1.10.18')
+        collection_only = (catalog['id'] not in expected_home if strict_home
                            else network in COLLECTION_NETWORKS or key in browse_totals)
         if collection_only and catalog.get('showInHome') is not False:
             raise ValueError('Network catalog still appears on Home')
@@ -202,4 +206,6 @@ if __name__ == '__main__':
         verify(args.base, args.expected_version)
     except Exception as err:
         # Avoid printing arbitrary response bodies or request details.
-        raise SystemExit('Live verification failed: ' + type(err).__name__)
+        # Explicit validator errors describe public catalog invariants only.
+        detail = str(err) if type(err) is ValueError else ''
+        raise SystemExit('Live verification failed: ' + type(err).__name__ + (': ' + detail if detail else ''))
