@@ -9,24 +9,17 @@ import lifetime_viewers as l
 import generate as g
 
 class LifetimeTests(unittest.TestCase):
-    def test_all_time_source_unique_counts_and_no_recent_filter(self):
-        def fetch(url, headers):
-            self.assertIn('/movies/watched/all?', url)
-            return json.dumps([
-                {'watcher_count': 500, 'play_count': 9999, 'movie': {'ids': {'tmdb': 1, 'imdb': 'tt1'}}},
-                {'watcher_count': 400, 'movie': {'ids': {'tmdb': 2, 'imdb': 'tt2'}}},
-                {'watcher_count': 300, 'movie': {'ids': {'tmdb': 3, 'imdb': 'tt3'}}},
-            ]).encode()
+    def test_aggregated_counts_and_anime_exclusion(self):
         def tmdb(path):
             i = int(path.split('/')[-1])
-            return {'id': i, 'release_date':'1980-01-01', 'poster_path':'/p.jpg', 'genres':[{'id':16}] if i==2 else []}
-        def preview(kind, item, verified_note, imdb_id):
-            return {'id':imdb_id, 'poster':'poster', 'description':verified_note}
-        with patch.object(l, 'LIMIT', 2):
-            rows, _ = l.chart(l.DEFINITIONS[0], 'test', fetch, tmdb, preview)
+            return {'id': i, 'release_date':'1980-01-01', 'poster_path':'/p.jpg', 'genres':[{'id':16}] if i==2 else [], 'original_language':'ja' if i==2 else 'en'}
+        def preview(kind, item, verified_note):
+            return {'id':'tt'+str(item['id']), 'poster':'poster', 'description':verified_note}
+        with patch('global_views.rank_candidates', return_value=[(1,{'Netflix':500,'KOFIC Korean tickets':400}),(2,{'Netflix':800}),(3,{'Netflix':300})]), patch.object(l, 'LIMIT', 2):
+            rows, _ = l.chart(l.DEFINITIONS[0], 'test', None, tmdb, preview)
         self.assertEqual([r['id'] for r in rows], ['tt1','tt3'])
-        self.assertEqual([r['_lifetime_count'] for r in rows], [500,300])
-        self.assertIn('not worldwide views', rows[0]['description'])
+        self.assertEqual([r['_lifetime_count'] for r in rows], [900,300])
+        self.assertIn('not worldwide totals', rows[0]['description'])
 
     def test_poster_and_home(self):
         buf = BytesIO()
