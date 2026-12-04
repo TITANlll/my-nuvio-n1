@@ -8,7 +8,10 @@ def title_details(item, tmdb_id, tmdb, *, record=None):
     if record is None:
         record = tmdb(path, {'append_to_response': 'external_ids,credits,images',
                              'include_image_language': 'en,ar,null'})
-    if record.get('external_ids', {}).get('imdb_id') != item['id']:
+    if item['id'].startswith('tmdb:'):
+        if record.get('id') != tmdb_id or item['id'] != f'tmdb:{tmdb_id}':
+            return None
+    elif record.get('external_ids', {}).get('imdb_id') != item['id']:
         return None
     meta = {k: item[k] for k in ('id', 'name', 'type', 'poster', 'background',
                                   'releaseInfo', 'trailers') if k in item}
