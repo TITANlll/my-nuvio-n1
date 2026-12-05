@@ -424,13 +424,104 @@ HD_EXPANSION = [
     "arabic"
   ]
 ]
+# v0.6: public broadcaster domains and corroborated broadcaster CDN feeds.
+HD_EXPANSION += [
+  [
+    "arabiya-english",
+    "Al Arabiya English",
+    "https://live.alarabiya.net/alarabiapublish/english/playlist_dvr.m3u8",
+    "https://english.alarabiya.net/",
+    "",
+    "news"
+  ],
+  [
+    "arabiya-business",
+    "Al Arabiya Business | العربية أعمال",
+    "https://live.alarabiya.net/alarabiapublish/aswaaq.smil/playlist.m3u8",
+    "https://www.alarabiya.net/aswaq",
+    "",
+    "news"
+  ],
+  [
+    "arabiya-programs",
+    "Al Arabiya Programs | العربية برامج",
+    "https://live.alarabiya.net/alarabiapublish/aaprograms.smil/playlist.m3u8",
+    "https://live.alarabiya.net/",
+    "",
+    "news"
+  ],
+  [
+    "sharjah2",
+    "Sharjah 2 | الشارقة 2",
+    "https://svs.itworkscdn.net/smc2live/smc2tv.smil/playlist.m3u8",
+    "https://smc.ae/en",
+    "",
+    "uae"
+  ],
+  [
+    "sharqiya-kalba",
+    "Al Sharqiya Kalba | الشرقية من كلباء",
+    "https://svs.itworkscdn.net/kablatvlive/kabtv1.smil/playlist.m3u8",
+    "https://smc.ae/en",
+    "",
+    "uae"
+  ],
+  [
+    "alwousta",
+    "Al Wousta | الوسطى",
+    "https://svs.itworkscdn.net/alwoustalive/alwoustatv.smil/playlist.m3u8",
+    "https://smc.ae/en",
+    "",
+    "uae"
+  ],
+  [
+    "iraqia",
+    "Al Iraqia | العراقية",
+    "https://imn-live.esite-lab.com/hls/iraqia-general.m3u8",
+    "https://imn.iq/en/channels",
+    "",
+    "arabic"
+  ],
+  [
+    "trt1",
+    "TRT 1",
+    "https://tv-trt1.medya.trt.com.tr/master.m3u8",
+    "https://www.trt.net.tr/yayin-akisi",
+    "",
+    "turkey"
+  ],
+  [
+    "trt-haber",
+    "TRT Haber",
+    "https://tv-trthaber.medya.trt.com.tr/master.m3u8",
+    "https://www.trt.net.tr/yayin-akisi",
+    "",
+    "turkey"
+  ],
+  [
+    "trt-belgesel",
+    "TRT Belgesel",
+    "https://tv-trtbelgesel.medya.trt.com.tr/master.m3u8",
+    "https://www.trt.net.tr/yayin-akisi",
+    "",
+    "turkey"
+  ],
+  [
+    "trt-spor",
+    "TRT Spor",
+    "https://tv-trtspor1.medya.trt.com.tr/master.m3u8",
+    "https://www.trt.net.tr/yayin-akisi",
+    "",
+    "turkey"
+  ]
+]
 HD_REQUIRED = {row[0] for row in HD_EXPANSION}
 EXPANSION += HD_EXPANSION
 GROUPS = {row[0]: row[5] for row in EXPANSION}
 for row in EXPANSION:
     CHANNELS.append(tuple(row[:4]))
     LOGOS[row[0]] = row[4]
-GROUP_NAMES = {"news":"Arabic News", "bahrain":"Bahrain TV", "kuwait":"Kuwait TV", "oman":"Oman TV", "uae":"UAE TV", "qatar":"Qatar TV", "arabic":"Arabic Entertainment"}
+GROUP_NAMES = {"news":"Arabic News", "bahrain":"Bahrain TV", "kuwait":"Kuwait TV", "oman":"Oman TV", "uae":"UAE TV", "qatar":"Qatar TV", "arabic":"Arabic Entertainment", "turkey":"Turkish TV"}
 PREFIX = "n1live:"
 CATALOG = "saudi-live"
 ALLOWED_HOSTS = {"live.alarabiya.net", "cdn-globecast.akamaized.net"} | {urlparse(row[2]).hostname for row in EXPANSION}
@@ -559,7 +650,7 @@ PUBLISHED_BASE = "https://n1-live-tv.onrender.com/saudi-live"
 RETAINED_STATE = "retained_from_published_release_recheck_failed"
 
 def published_channels(loader=None):
-    """Read only the prior published selector and match it to known legacy URLs.
+    """Read only the prior published selector and match it to known channel URLs.
     Never use arbitrary URLs from the deployed response as new sources.
     """
     endpoint = PUBLISHED_BASE + "/stream/tv/n1live:tv.json"
@@ -570,9 +661,9 @@ def published_channels(loader=None):
                     raise ValueError("Unexpected snapshot redirect")
                 return json.loads(response.read(1024 * 1024))
     payload = loader(endpoint)
-    existing = {ch[2]: ch[0] for ch in CHANNELS if ch[0] not in HD_REQUIRED}
+    existing = {ch[2]: ch[0] for ch in CHANNELS}
     matched = {existing[s["url"]] for s in payload["streams"] if s.get("url") in existing}
-    if len(matched) < 30:
+    if len(matched) < 31:
         raise RuntimeError("Published baseline snapshot incomplete; keeping current deployment")
     return matched
 
@@ -623,7 +714,7 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
         active.append(item)
         group = GROUPS.get(slug, "saudi")
         number = channel_numbers[slug]
-        quality = state.rsplit("_", 1)[-1] + "p max" if slug in HD_REQUIRED else ""
+        quality = state.rsplit("_", 1)[-1] + "p max" if state.startswith("playlist_and_segment_reachable_hd_") else ""
         if quality:
             status[-1]["advertised_hd"] = quality
         stream_label = f"{number:02d} | {name}" + (f" | {quality}" if quality else "")
@@ -654,7 +745,7 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     assert len(tv_items) <= 1
     (root / "channels.m3u").write_text("\n".join(playlist) + "\n", encoding="utf-8")
     write_json(root, "manifest.json", {
-        "id": "com.n1.saudi-live", "version": "0.5.1",
+        "id": "com.n1.saudi-live", "version": "0.6.0",
         "name": "N1 Live TV", "description": "Free-to-air channels with build-time HLS checks.",
         "types": ["tv"], "resources": ["catalog", "meta", "stream"],
         "idPrefixes": [PREFIX],
@@ -664,6 +755,9 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
                                     "active": len(active), "retained_unverified": retained_count, "catalog_items": len(tv_items), "mode": "single_tv_channel_selector", "channels": status,
                                     "limitation": "New feeds require reachable advertised 720p+ HLS rendition; existing feeds retained without HD certification. No decoded-resolution, native-quality, device-playback or rights certification."})
     print("Saudi live pilot:", len(active) - retained_count, "freshly passed;", retained_count, "retained from published release;", len(active), "total")
+    for row in status:
+        if row.get("advertised_hd"):
+            print("HD feed:", row["name"], row["advertised_hd"])
 
 if __name__ == "__main__":
     build()
