@@ -23,9 +23,145 @@ LOGOS = {
     "quran": "https://aloula.faulio.com/storage/mediagallery/da/6c/fullhd_7eaf7e165c4cad5b3a45eff65d2011e18be5d670.png",
     "sunnah": "https://aloula.faulio.com/storage/mediagallery/33/92/fullhd_879e557011826f507a045b4e0b4c3b57ba93edae.png"
 }
+# Public feed candidates; reachability is not rights certification.
+EXPANSION = [
+  [
+    "aljazeera",
+    "Al Jazeera | الجزيرة",
+    "https://live-hls-web-aja.getaj.net/AJA/index.m3u8",
+    "https://github.com/Free-TV/IPTV/blob/master/playlists/playlist_zz_news_ar.m3u8",
+    "https://i.imgur.com/BB93NQP.png",
+    "news"
+  ],
+  [
+    "aljazeera-en",
+    "Al Jazeera English",
+    "https://live-hls-web-aje-fa.thehlive.com/AJE/index.m3u8",
+    "https://github.com/iptv-org/iptv/issues/24071",
+    "https://i.imgur.com/7bRVpnu.png",
+    "news"
+  ],
+  [
+    "france24-ar",
+    "France 24 | فرانس 24",
+    "https://live.france24.com/hls/live/2037222-b/F24_AR_HI_HLS/master_5000.m3u8",
+    "https://github.com/iptv-org/iptv/blob/master/streams/fr.m3u",
+    "https://i.imgur.com/61MSiq9.png",
+    "news"
+  ],
+  [
+    "dw-ar",
+    "DW | دويتشه فيله",
+    "https://dwamdstream103.akamaized.net/hls/live/2015526/dwstream103/index.m3u8",
+    "https://github.com/Free-TV/IPTV/blob/master/playlists/playlist_zz_news_ar.m3u8",
+    "https://i.imgur.com/A1xzjOI.png",
+    "news"
+  ],
+  [
+    "cgtn-ar",
+    "CGTN Arabic | سي جي تي إن",
+    "https://arabic-livews.cgtn.com/hls/LSveq57bErWLinBnxosqjisZ220802LSTefTAS9zc9mpU08y3np9TH220802cd/playlist.m3u8",
+    "https://github.com/Free-TV/IPTV/blob/master/playlists/playlist_zz_news_ar.m3u8",
+    "https://i.imgur.com/fMsJYzl.png",
+    "news"
+  ],
+  [
+    "sky-ar",
+    "Sky News Arabia | سكاي نيوز عربية",
+    "https://live-stream.skynewsarabia.com/c-horizontal-channel/horizontal-stream/index.m3u8",
+    "https://github.com/iptv-org/iptv/blob/master/streams/ae.m3u",
+    "https://upload.wikimedia.org/wikipedia/en/thumb/5/57/Sky_News_logo.svg/500px-Sky_News_logo.svg.png",
+    "news"
+  ],
+  [
+    "bahrain-tv",
+    "Bahrain TV | البحرين",
+    "https://5c7b683162943.streamlock.net/live/ngrp:bahraintvmain_all/playlist.m3u8",
+    "https://github.com/okalharbi/Arabic_channels/blob/main/ar_list.m3u",
+    "https://i.imgur.com/LTD0jIm.png",
+    "bahrain"
+  ],
+  [
+    "bahrain-int",
+    "Bahrain International | البحرين الدولية",
+    "https://5c7b683162943.streamlock.net/live/ngrp:bahraininternational_all/playlist.m3u8",
+    "https://github.com/okalharbi/Arabic_channels/blob/main/ar_list.m3u",
+    "https://i.imgur.com/t6Lmntr.png",
+    "bahrain"
+  ],
+  [
+    "ktv1",
+    "Kuwait TV 1 | الكويت",
+    "https://kwtktv1ta.cdn.mangomolo.com/ktv1/smil:ktv1.stream.smil/chunklist.m3u8",
+    "https://github.com/iptv-org/iptv/blob/master/streams/kw.m3u",
+    "https://i.imgur.com/kG0d8Ay.png",
+    "kuwait"
+  ],
+  [
+    "ktv-arabi",
+    "KTV Al Arabi | العربي",
+    "https://kwtktvata.cdn.mangomolo.com/ktva/smil:tktva.stream.smil/chunklist.m3u8",
+    "https://github.com/okalharbi/Arabic_channels/blob/main/ar_list.m3u",
+    "https://admango.cdn.mangomolo.com/analytics/uploads/195/669d09bfb4.png",
+    "kuwait"
+  ],
+  [
+    "oman-tv",
+    "Oman TV | عمان",
+    "https://partneta.cdn.mgmlcdn.com/omantv/smil:omantv.stream.smil/chunklist.m3u8",
+    "https://github.com/okalharbi/Arabic_channels/blob/main/ar_list.m3u",
+    "https://i.imgur.com/rBftT9x.png",
+    "oman"
+  ],
+  [
+    "oman-culture",
+    "Oman Cultural | عمان الثقافية",
+    "https://partwota.cdn.mgmlcdn.com/omcultural/smil:omcultural.stream.smil/chunklist.m3u8",
+    "https://github.com/okalharbi/Arabic_channels/blob/main/ar_list.m3u",
+    "https://i.imgur.com/b38wNPK.png",
+    "oman"
+  ],
+  [
+    "sharjah",
+    "Sharjah TV | الشارقة",
+    "https://live.kwikmotion.com/smc1live/smc1tv.smil/playlist.m3u8",
+    "https://github.com/okalharbi/Arabic_channels/blob/main/ar_list.m3u",
+    "https://i.imgur.com/Oz2bPOt.png",
+    "uae"
+  ],
+  [
+    "qatar-tv2",
+    "Qatar TV 2 | قطر 2",
+    "https://live.kwikmotion.com/qtv2live/qtv2.smil/playlist.m3u8",
+    "https://github.com/okalharbi/Arabic_channels/blob/main/ar_list.m3u",
+    "https://i.imgur.com/iWJxDUm.png",
+    "qatar"
+  ],
+  [
+    "alrayyan-old",
+    "Al Rayyan Old | الريان القديم",
+    "https://alrayyancdn.vidgyor.com/pub-nooldraybinbdh/liveabr/playlist_dvr.m3u8",
+    "https://github.com/okalharbi/Arabic_channels/blob/main/ar_list.m3u",
+    "https://i.imgur.com/4qB5iN0.png",
+    "qatar"
+  ],
+  [
+    "roya",
+    "Roya TV | رؤيا",
+    "https://royatv-live.daioncdn.net/royatv/royatv.m3u8",
+    "https://github.com/okalharbi/Arabic_channels/blob/main/ar_list.m3u",
+    "https://i.imgur.com/WX80rty.png",
+    "arabic"
+  ]
+]
+GROUPS = {row[0]: row[5] for row in EXPANSION}
+for row in EXPANSION:
+    CHANNELS.append(tuple(row[:4]))
+    LOGOS[row[0]] = row[4]
+GROUP_NAMES = {"news":"Arabic News", "bahrain":"Bahrain TV", "kuwait":"Kuwait TV", "oman":"Oman TV", "uae":"UAE TV", "qatar":"Qatar TV", "arabic":"Arabic Entertainment"}
 PREFIX = "n1live:"
 CATALOG = "saudi-live"
-ALLOWED_HOSTS = {"live.alarabiya.net", "cdn-globecast.akamaized.net"}
+ALLOWED_HOSTS = {"live.alarabiya.net", "cdn-globecast.akamaized.net"} | {urlparse(row[2]).hostname for row in EXPANSION}
 
 def fetch(url, limit=1024*1024, partial=False):
     if urlparse(url).scheme != "https" or urlparse(url).hostname not in ALLOWED_HOSTS:
@@ -104,6 +240,8 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(checker, CHANNELS))
     active = []
+    grouped = {}
+    playlist = ["#EXTM3U"]
     status = []
     for channel, state in results:
         slug, name, url, source = channel
@@ -119,17 +257,29 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
         except Exception as exc:
             status[-1]["artwork"] = "held_" + type(exc).__name__
         active.append(item)
+        group = GROUPS.get(slug, "saudi")
+        grouped.setdefault(group, []).append(item)
+        label = GROUP_NAMES.get(group, "Saudi Live TV")
+        logo = item.get("poster", "")
+        playlist.extend([f'#EXTINF:-1 tvg-id="{slug}" tvg-logo="{logo}" group-title="{label}",{name}', url])
         write_json(root, "meta/tv/" + item["id"] + ".json", {"meta": item})
         write_json(root, "stream/tv/" + item["id"] + ".json",
                    {"streams": [{"name": "Live HLS", "title": name, "url": url,
                                   "behaviorHints": {"notWebReady": True}}]})
-    write_json(root, "catalog/tv/" + CATALOG + ".json", {"metas": active})
+    write_json(root, "catalog/tv/" + CATALOG + ".json", {"metas": grouped.get("saudi", [])})
+    catalogs = [{"type": "tv", "id": CATALOG, "name": "Saudi Live TV"}] if grouped.get("saudi") else []
+    for group, label in GROUP_NAMES.items():
+        if not grouped.get(group):
+            continue
+        write_json(root, "catalog/tv/" + group + ".json", {"metas": grouped[group]})
+        catalogs.append({"type":"tv","id":group,"name":label})
+    (root / "channels.m3u").write_text("\n".join(playlist) + "\n", encoding="utf-8")
     write_json(root, "manifest.json", {
-        "id": "com.n1.saudi-live", "version": "0.1.0",
-        "name": "N1 Saudi Live TV (Pilot)", "description": "Free-to-air channels with build-time HLS checks.",
+        "id": "com.n1.saudi-live", "version": "0.2.0",
+        "name": "N1 Live TV", "description": "Free-to-air channels with build-time HLS checks.",
         "types": ["tv"], "resources": ["catalog", "meta", "stream"],
         "idPrefixes": [PREFIX],
-        "catalogs": [{"type": "tv", "id": CATALOG, "name": "Saudi Live TV"}] if active else []
+        "catalogs": catalogs
     })
     write_json(root, "status.json", {"checked_at": datetime.now(timezone.utc).isoformat(),
                                     "active": len(active), "channels": status,
