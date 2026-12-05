@@ -262,7 +262,7 @@ def watchly_style_logo(kind, tmdb_id, language):
                  if isinstance(asset, dict)
                  and asset.get('iso_639_1') in (language, None)
                  and isinstance(asset.get('file_path'), str)
-                 and re.fullmatch(r'/[A-Za-z0-9_.-]+\.(?:png|svg|webp)', asset['file_path'])]
+                 and re.fullmatch(r'/[A-Za-z0-9_.-]+\.(?:png|webp)', asset['file_path'])]
         if not logos:
             return None
         best = max(logos, key=lambda asset: (asset.get('iso_639_1') == language,
