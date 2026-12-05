@@ -325,6 +325,107 @@ EXPANSION += [
     "news"
   ]
 ]
+# v0.5: broadcaster/FAST CDN candidates; only publish new entries with a reachable HD rendition.
+HD_EXPANSION = [
+  [
+    "asharq-discovery",
+    "Asharq Discovery | الشرق ديسكفري",
+    "https://svs.itworkscdn.net/asharqdiscoverylive/asharqd.smil/playlist_dvr.m3u8",
+    "https://www.asharqdiscovery.com/",
+    "",
+    "arabic"
+  ],
+  [
+    "asharq-documentary",
+    "Asharq Documentary | الشرق الوثائقية",
+    "https://svs.itworkscdn.net/asharqdocumentarylive/asharqdocumentary.smil/playlist_dvr.m3u8",
+    "https://www.asharqdocumentary.com/",
+    "",
+    "arabic"
+  ],
+  [
+    "rotana-cinema-ksa",
+    "Rotana Cinema KSA | روتانا سينما",
+    "https://bcovlive-a.akamaihd.net/9527a892aeaf43019fd9eeb77ad1516e/eu-central-1/6057955906001/playlist.m3u8",
+    "https://rotana.net/en/live-hd",
+    "",
+    "arabic"
+  ],
+  [
+    "rotana-classic",
+    "Rotana Classic | روتانا كلاسيك",
+    "https://bcovlive-a.akamaihd.net/0debf5648e584e5fb795c3611c5c0252/eu-central-1/6057955906001/playlist.m3u8",
+    "https://rotana.net/en/live-hd",
+    "",
+    "arabic"
+  ],
+  [
+    "jordan-tv",
+    "Jordan TV | التلفزيون الأردني",
+    "https://jrtv-live.ercdn.net/jordanhd/jordanhd.m3u8",
+    "https://www.jrtv.gov.jo/ar/home",
+    "",
+    "arabic"
+  ],
+  [
+    "amman-tv",
+    "Amman TV | عمان TV",
+    "https://ammantv-live.ercdn.net/ammantvhd/ammantvhd.m3u8",
+    "https://www.jordanmediacity.com/en/news/?ID=316",
+    "",
+    "arabic"
+  ],
+  [
+    "jordan-drama",
+    "Jordan Drama | الأردن دراما",
+    "https://playlist.fasttvcdn.com/pl/cc0blorawy1ibohhrupraa/Drama/playlist.m3u8",
+    "https://www.jrtv.gov.jo/ar/home",
+    "",
+    "arabic"
+  ],
+  [
+    "jordan-comedy",
+    "Jordan Comedy | الأردن كوميدي",
+    "https://playlist.fasttvcdn.com/pl/cc0blorawy1ibohhrupraa/Comedy/playlist.m3u8",
+    "https://www.jrtv.gov.jo/ar/home",
+    "",
+    "arabic"
+  ],
+  [
+    "jordan-archive",
+    "Jordan Archive | أرشيف الأردن",
+    "https://playlist.fasttvcdn.com/pl/cc0blorawy1ibohhrupraa/Archive/playlist.m3u8",
+    "https://www.jrtv.gov.jo/ar/home",
+    "",
+    "arabic"
+  ],
+  [
+    "jordan-kitchen",
+    "Jordan Kitchen | مطبخ الأردن",
+    "https://playlist.fasttvcdn.com/pl/cc0blorawy1ibohhrupraa/cooking/playlist.m3u8",
+    "https://www.jrtv.gov.jo/ar/home",
+    "",
+    "arabic"
+  ],
+  [
+    "jordan-tourism",
+    "Jordan Tourism | الأردن السياحية",
+    "https://playlist.fasttvcdn.com/pl/cc0blorawy1ibohhrupraa/Tourism/playlist.m3u8",
+    "https://www.jrtv.gov.jo/ar/home",
+    "",
+    "arabic"
+  ],
+  [
+    "jordan-songs",
+    "Jordan Songs | أغاني الأردن",
+    "https://playlist.fasttvcdn.com/pl/cc0blorawy1ibohhrupraa/Song/playlist.m3u8",
+    "https://www.jrtv.gov.jo/ar/home",
+    "",
+    "arabic"
+  ]
+]
+HD_REQUIRED = {row[0] for row in HD_EXPANSION}
+EXPANSION += HD_EXPANSION
 GROUPS = {row[0]: row[5] for row in EXPANSION}
 for row in EXPANSION:
     CHANNELS.append(tuple(row[:4]))
@@ -368,8 +469,45 @@ def verify_hls(url, loader=fetch):
         return bool(data) and not data.lstrip().lower().startswith((b"<", b"{", b"#extm3u"))
     return False
 
+def hd_rendition(url, loader=fetch):
+    """Return maximum advertised height of a reachable clear HD rendition.
+    Unknown resolution, protected feeds and inaccessible renditions are held.
+    Master resolution is metadata, not decoded picture or native source quality.
+    """
+    import re
+    raw, final_url = loader(url)
+    lines = raw.decode("utf-8-sig").splitlines()
+    if not lines or lines[0].strip() != "#EXTM3U":
+        return 0
+    if any(x.startswith(("#EXT-X-KEY:", "#EXT-X-SESSION-KEY:")) and "METHOD=NONE" not in x for x in lines):
+        return 0
+    variants = []
+    for i, line in enumerate(lines):
+        if not line.startswith("#EXT-X-STREAM-INF:"):
+            continue
+        match = re.search(r"(?:^|,)RESOLUTION=(\d+)x(\d+)(?:,|$)", line.split(":", 1)[1])
+        if not match or i + 1 >= len(lines):
+            continue
+        width, height = map(int, match.groups())
+        target = lines[i + 1].strip()
+        if width >= 1280 and height >= 720 and target and not target.startswith("#"):
+            variants.append((height, width, urljoin(final_url, target)))
+    for height, _, target in sorted(variants, reverse=True):
+        try:
+            if verify_hls(target, loader):
+                return height
+        except Exception:
+            continue
+    return 0
+
+def passed(state):
+    return state == "playlist_and_segment_reachable" or state.startswith("playlist_and_segment_reachable_hd_")
+
 def check(channel):
     try:
+        if channel[0] in HD_REQUIRED:
+            height = hd_rendition(channel[2])
+            return channel, f"playlist_and_segment_reachable_hd_{height}" if height else "held_hd_not_confirmed"
         return channel, "playlist_and_segment_reachable" if verify_hls(channel[2]) else "held_invalid_or_protected"
     except Exception as exc:
         return channel, "held_" + type(exc).__name__
@@ -426,17 +564,19 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
         results = list(pool.map(checker, CHANNELS))
         # Retry a transient source failure once on real builds.
         if checker is check:
-            failed = [i for i, (_, state) in enumerate(results) if state != "playlist_and_segment_reachable"]
+            failed = [i for i, (_, state) in enumerate(results) if not passed(state)]
             for i, result in zip(failed, pool.map(checker, [CHANNELS[i] for i in failed])):
                 results[i] = result
     # Never publish a regression that loses one of the 19 previously passing feeds.
     # A failed build leaves the current Render release available.
     if checker is check:
         required = {"arabiya","hadath","saudi-tv","ekhbariya","quran","sunnah","aljazeera","aljazeera-en","france24-ar","dw-ar","sky-ar","bahrain-tv","bahrain-int","ktv1","ktv-arabi","oman-culture","sharjah","qatar-tv2","alrayyan-old"}
-        passing = {ch[0] for ch, state in results if state == "playlist_and_segment_reachable"}
+        passing = {ch[0] for ch, state in results if passed(state)}
         missing = required - passing
         if missing:
             raise RuntimeError("Preserving current release: existing feeds failed checks: " + ", ".join(sorted(missing)))
+        if len(passing - HD_REQUIRED) < 30:
+            raise RuntimeError("Preserving current release: fewer than 30 legacy feeds passed")
     active = []
     channel_streams = []
     channel_numbers = {ch[0]: i for i, ch in enumerate(CHANNELS, 1)}
@@ -445,7 +585,7 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     for channel, state in results:
         slug, name, url, source = channel
         status.append({"name": name, "source": source, "state": state})
-        if state != "playlist_and_segment_reachable":
+        if not passed(state):
             continue
         item = {"id": PREFIX + slug, "type": "tv", "name": name,
                 "description": "Free-to-air live channel; network availability may vary."}
@@ -460,7 +600,10 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
         active.append(item)
         group = GROUPS.get(slug, "saudi")
         number = channel_numbers[slug]
-        stream_label = f"{number:02d} | {name}"
+        quality = state.rsplit("_", 1)[-1] + "p max" if slug in HD_REQUIRED else ""
+        if quality:
+            status[-1]["advertised_hd"] = quality
+        stream_label = f"{number:02d} | {name}" + (f" | {quality}" if quality else "")
         channel_streams.append({"name": stream_label, "title": stream_label, "description": GROUP_NAMES.get(group, "Saudi Live TV"), "url": url, "behaviorHints": {"notWebReady": True}})
         label = GROUP_NAMES.get(group, "Saudi Live TV")
         logo = item.get("poster", "")
@@ -488,7 +631,7 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     assert len(tv_items) <= 1
     (root / "channels.m3u").write_text("\n".join(playlist) + "\n", encoding="utf-8")
     write_json(root, "manifest.json", {
-        "id": "com.n1.saudi-live", "version": "0.4.0",
+        "id": "com.n1.saudi-live", "version": "0.5.0",
         "name": "N1 Live TV", "description": "Free-to-air channels with build-time HLS checks.",
         "types": ["tv"], "resources": ["catalog", "meta", "stream"],
         "idPrefixes": [PREFIX],
@@ -496,7 +639,7 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     })
     write_json(root, "status.json", {"checked_at": datetime.now(timezone.utc).isoformat(),
                                     "active": len(active), "catalog_items": len(tv_items), "mode": "single_tv_channel_selector", "channels": status,
-                                    "limitation": "HTTP HLS checks only; not device playback or rights certification."})
+                                    "limitation": "New feeds require reachable advertised 720p+ HLS rendition; existing feeds retained without HD certification. No decoded-resolution, native-quality, device-playback or rights certification."})
     print("Saudi live pilot:", len(active), "of", len(CHANNELS), "passed")
 
 if __name__ == "__main__":
