@@ -59,7 +59,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.25'
+ADDON_VERSION = '1.10.26'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -236,6 +236,8 @@ def preview(kind, item, *, verified_note=None, source_rank=None, source_week=Non
         p['trailers'] = [{'source': 'RX4VAHs2DLM', 'type': 'Trailer'}]
     if item.get('poster_path'):
         p['poster'] = 'https://image.tmdb.org/t/p/w500' + item['poster_path']
+        if BETTERPOSTERS_PATTERN:
+            p['_direct_tmdb_poster'] = p['poster']
     # Only use a URL pattern actually copied from the user's own BetterPosters
     # configurator. We never invent a BetterPosters API path.
     if BETTERPOSTERS_PATTERN and any(x in BETTERPOSTERS_PATTERN for x in ('{imdb_id}','{id}')):
@@ -248,6 +250,53 @@ def preview(kind, item, *, verified_note=None, source_rank=None, source_week=Non
     p['description'] = source_description(item.get('overview') or '',
         verified_note=verified_note, source_rank=source_rank, source_week=source_week)
     return p
+
+
+@lru_cache(maxsize=4096)
+def watchly_style_logo(kind, tmdb_id, language):
+    """Optional dedicated TMDB logo: exact language, then neutral, like Watchly."""
+    try:
+        images = tmdb(f'/{kind}/{tmdb_id}/images',
+                      {'include_image_language': language + ',null'})
+        logos = [asset for asset in images.get('logos', [])
+                 if isinstance(asset, dict)
+                 and asset.get('iso_639_1') in (language, None)
+                 and isinstance(asset.get('file_path'), str)
+                 and re.fullmatch(r'/[A-Za-z0-9_.-]+\.(?:png|svg|webp)', asset['file_path'])]
+        if not logos:
+            return None
+        best = max(logos, key=lambda asset: (asset.get('iso_639_1') == language,
+                   asset.get('vote_average') or 0, asset.get('vote_count') or 0,
+                   asset.get('width') or 0))
+        return 'https://image.tmdb.org/t/p/w500' + best['file_path']
+    except Exception:
+        # Artwork is optional: never remove a title or fail publication.
+        return None
+
+
+def apply_watchly_artwork(spec, rows):
+    """Plain TMDB posters for ordinary catalogs; retain authored/special artwork."""
+    protected = (spec['id'].startswith(('netflix_', 'shahid_'))
+                 or spec.get('group') in ('Netflix Saudi', 'Shahid Saudi', shahid_public.GROUP)
+                 or spec['id'] in weekly_trakt.IDS | lifetime_viewers.IDS
+                 or spec.get('mode') in ('box_office', 'trakt_lifetime', 'shahid_public'))
+    for item in rows:
+        direct = item.pop('_direct_tmdb_poster', None)
+        if direct and not protected:
+            item['poster'] = direct
+    if protected:
+        return
+    # Bound extra requests to visible leading cards; avoid querying entire
+    # multi-thousand-item genre catalogs or changing backdrop memory usage.
+    language = 'tr' if spec.get('group') == 'Turkish Content' else 'en'
+    def enrich(item):
+        ident = item.get('_tmdb_id')
+        if not item.get('logo') and type(ident) is int and ident > 0:
+            logo = watchly_style_logo('movie' if item['type'] == 'movie' else 'tv', ident, language)
+            if logo:
+                item['logo'] = logo
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(enrich, rows[:15]))
 
 
 def source_description(overview, *, verified_note=None, source_rank=None, source_week=None):
@@ -1481,6 +1530,7 @@ def main(shahid=None):
                         item.pop('_genre_ids', None)
                         item.pop('_original_language', None)
                 if rows:
+                    apply_watchly_artwork(spec, rows)
                     arabic = []
                     if spec['id'].startswith(('shahid_', 'netflix_')):
                         arabic = [item for item in rows if item.get('_trailer_language') == 'ar-SA'
