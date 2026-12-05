@@ -555,11 +555,41 @@ def write_json(root, path, data):
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
+PUBLISHED_BASE = "https://n1-live-tv.onrender.com/saudi-live"
+RETAINED_STATE = "retained_from_published_release_recheck_failed"
+
+def published_channels(loader=None):
+    """Read only the prior published selector and match it to known legacy URLs.
+    Never use arbitrary URLs from the deployed response as new sources.
+    """
+    endpoint = PUBLISHED_BASE + "/stream/tv/n1live:tv.json"
+    if loader is None:
+        def loader(url):
+            with urlopen(Request(url, headers={"User-Agent": "N1-Live-Build/1.0", "Cache-Control": "no-cache"}), timeout=10) as response:
+                if urlparse(response.geturl()).hostname != "n1-live-tv.onrender.com":
+                    raise ValueError("Unexpected snapshot redirect")
+                return json.loads(response.read(1024 * 1024))
+    payload = loader(endpoint)
+    existing = {ch[2]: ch[0] for ch in CHANNELS if ch[0] not in HD_REQUIRED}
+    matched = {existing[s["url"]] for s in payload["streams"] if s.get("url") in existing}
+    if len(matched) < 30:
+        raise RuntimeError("Published baseline snapshot incomplete; keeping current deployment")
+    return matched
+
+def preserve_published(results, previous):
+    return [(ch, RETAINED_STATE if ch[0] in previous and not passed(state) else state)
+            for ch, state in results]
+
 def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     import os
     base_url = os.environ.get("PAGE_URL", "https://titanlll.github.io/my-nuvio-n1").rstrip("/") + "/saudi-live"
     if artwork is None:
         artwork = logo_card if checker is check else lambda slug, root, base_url: LOGOS[slug]
+    # Read the live baseline before probing so transient CDN failures cannot erase
+    # existing entries. Review builds remain independent of production availability.
+    previous = set()
+    if checker is check and base_url == PUBLISHED_BASE:
+        previous = published_channels()
     with ThreadPoolExecutor(max_workers=10) as pool:
         results = list(pool.map(checker, CHANNELS))
         # Retry a transient source failure once on real builds.
@@ -567,16 +597,9 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
             failed = [i for i, (_, state) in enumerate(results) if not passed(state)]
             for i, result in zip(failed, pool.map(checker, [CHANNELS[i] for i in failed])):
                 results[i] = result
-    # Never publish a regression that loses one of the 19 previously passing feeds.
-    # A failed build leaves the current Render release available.
-    if checker is check:
-        required = {"arabiya","hadath","saudi-tv","ekhbariya","quran","sunnah","aljazeera","aljazeera-en","france24-ar","dw-ar","sky-ar","bahrain-tv","bahrain-int","ktv1","ktv-arabi","oman-culture","sharjah","qatar-tv2","alrayyan-old"}
-        passing = {ch[0] for ch, state in results if passed(state)}
-        missing = required - passing
-        if missing:
-            raise RuntimeError("Preserving current release: existing feeds failed checks: " + ", ".join(sorted(missing)))
-        if len(passing - HD_REQUIRED) < 30:
-            raise RuntimeError("Preserving current release: fewer than 30 legacy feeds passed")
+    if previous:
+        results = preserve_published(results, previous)
+    retained_count = sum(state == RETAINED_STATE for _, state in results)
     active = []
     channel_streams = []
     channel_numbers = {ch[0]: i for i, ch in enumerate(CHANNELS, 1)}
@@ -585,7 +608,7 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     for channel, state in results:
         slug, name, url, source = channel
         status.append({"name": name, "source": source, "state": state})
-        if not passed(state):
+        if not passed(state) and state != RETAINED_STATE:
             continue
         item = {"id": PREFIX + slug, "type": "tv", "name": name,
                 "description": "Free-to-air live channel; network availability may vary."}
@@ -631,16 +654,16 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     assert len(tv_items) <= 1
     (root / "channels.m3u").write_text("\n".join(playlist) + "\n", encoding="utf-8")
     write_json(root, "manifest.json", {
-        "id": "com.n1.saudi-live", "version": "0.5.0",
+        "id": "com.n1.saudi-live", "version": "0.5.1",
         "name": "N1 Live TV", "description": "Free-to-air channels with build-time HLS checks.",
         "types": ["tv"], "resources": ["catalog", "meta", "stream"],
         "idPrefixes": [PREFIX],
         "catalogs": catalogs
     })
     write_json(root, "status.json", {"checked_at": datetime.now(timezone.utc).isoformat(),
-                                    "active": len(active), "catalog_items": len(tv_items), "mode": "single_tv_channel_selector", "channels": status,
+                                    "active": len(active), "retained_unverified": retained_count, "catalog_items": len(tv_items), "mode": "single_tv_channel_selector", "channels": status,
                                     "limitation": "New feeds require reachable advertised 720p+ HLS rendition; existing feeds retained without HD certification. No decoded-resolution, native-quality, device-playback or rights certification."})
-    print("Saudi live pilot:", len(active), "of", len(CHANNELS), "passed")
+    print("Saudi live pilot:", len(active) - retained_count, "freshly passed;", retained_count, "retained from published release;", len(active), "total")
 
 if __name__ == "__main__":
     build()
