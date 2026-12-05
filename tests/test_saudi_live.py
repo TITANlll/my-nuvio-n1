@@ -2,7 +2,7 @@ import unittest
 import tempfile
 import json
 from pathlib import Path
-from saudi_live import verify_hls, hd_rendition, build, CHANNELS, published_channels, preserve_published, RETAINED_STATE, HD_REQUIRED
+from saudi_live import verify_hls, hd_rendition, build, CHANNELS, published_channels, preserve_published, RETAINED_STATE, HD_REQUIRED, verify_dash
 
 class TestSaudiLive(unittest.TestCase):
     def test_valid_live(self):
@@ -34,9 +34,9 @@ class TestSaudiLive(unittest.TestCase):
             self.assertEqual(hd_rendition("https://live.alarabiya.net/master.m3u8", lambda url: (manifest, url)), 0)
 
     def test_published_baseline_retained(self):
-        legacy = [ch for ch in CHANNELS if ch[0] not in HD_REQUIRED][:30] + [next(ch for ch in CHANNELS if ch[0] in HD_REQUIRED)]
+        legacy = [ch for ch in CHANNELS if ch[0] not in HD_REQUIRED][:30] + [ch for ch in CHANNELS if ch[0] in HD_REQUIRED][:9]
         previous = published_channels(lambda url: {"streams": [{"url": ch[2]} for ch in legacy]})
-        self.assertEqual(len(previous), 31)
+        self.assertEqual(len(previous), 39)
         new = next(ch for ch in CHANNELS if ch[0] in HD_REQUIRED and ch[0] not in previous)
         rows = preserve_published([(legacy[0], "held_TimeoutError"), (new, "held_hd_not_confirmed")], previous)
         self.assertEqual(rows[0][1], RETAINED_STATE)
@@ -45,3 +45,29 @@ class TestSaudiLive(unittest.TestCase):
     def test_incomplete_baseline_blocks_release(self):
         with self.assertRaises(RuntimeError):
             published_channels(lambda url: {"streams": []})
+
+    def test_clear_dash_segment_list(self):
+        mpd = b'<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="dynamic"><Period><AdaptationSet mimeType="video/mp4"><Representation id="hd" height="1080"><SegmentList><SegmentURL media="seg.m4s"/></SegmentList></Representation></AdaptationSet></Period></MPD>'
+        def load(url, *args):
+            return (mpd if url.endswith(".mpd") else b"\x00\x00\x00\x18stypdata"), url
+        self.assertEqual(verify_dash("https://live.alarabiya.net/test.mpd", load), 1080)
+
+    def test_clear_dash_timeline(self):
+        mpd = b'<MPD type="dynamic"><Period><AdaptationSet contentType="video"><SegmentTemplate media="$RepresentationID$-$Number%05d$-$Time$.m4s" startNumber="10"><SegmentTimeline><S t="100" d="10" r="2"/></SegmentTimeline></SegmentTemplate><Representation id="hd" height="1080"/></AdaptationSet></Period></MPD>'
+        def load(url, *args):
+            if url.endswith(".mpd"):
+                return mpd, url
+            self.assertTrue(url.endswith("hd-00012-120.m4s"))
+            return b"\x00\x00\x00\x18stypdata", url
+        self.assertEqual(verify_dash("https://live.alarabiya.net/test.mpd", load), 1080)
+
+    def test_dash_protected_or_static_held(self):
+        for mpd in (b'<MPD type="dynamic"><ContentProtection/></MPD>', b'<MPD type="static"/>', b'<!DOCTYPE MPD [<!ENTITY a "x">]><MPD type="dynamic"/>'):
+            self.assertEqual(verify_dash("https://live.alarabiya.net/test.mpd", lambda url: (mpd, url)), 0)
+
+    def test_dash_sd_only_if_allowed(self):
+        mpd = b'<MPD type="dynamic"><Period><AdaptationSet contentType="video"><Representation height="360"><SegmentList><SegmentURL media="seg.m4s"/></SegmentList></Representation></AdaptationSet></Period></MPD>'
+        def load(url, *args):
+            return (mpd if url.endswith(".mpd") else b"\x00\x00\x00\x18stypdata"), url
+        self.assertEqual(verify_dash("https://live.alarabiya.net/test.mpd", load), 0)
+        self.assertEqual(verify_dash("https://live.alarabiya.net/test.mpd", load, min_height=1), 360)
