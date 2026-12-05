@@ -227,6 +227,20 @@ def logo_card(slug, root, base_url):
     canvas.convert("RGB").save(target, optimize=True)
     return base_url.rstrip("/") + "/logos/" + slug + ".png"
 
+def tv_poster(root, base_url):
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new("RGB", (480, 720), "#111827")
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((98, 170, 382, 392), radius=30, outline="#e5e7eb", width=10)
+    draw.line((180, 430, 300, 430), fill="#e5e7eb", width=8)
+    draw.line((240, 392, 240, 430), fill="#e5e7eb", width=8)
+    draw.text((240, 278), "TV", font=ImageFont.load_default(size=100), fill="#ffffff", anchor="mm")
+    draw.text((240, 526), "N1 LIVE", font=ImageFont.load_default(size=36), fill="#d1d5db", anchor="mm")
+    target = root / "logos" / "tv.png"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    image.save(target, optimize=True)
+    return base_url.rstrip("/") + "/logos/tv.png"
+
 def write_json(root, path, data):
     target = root / path
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -240,7 +254,8 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(checker, CHANNELS))
     active = []
-    grouped = {}
+    channel_streams = []
+    channel_numbers = {ch[0]: i for i, ch in enumerate(CHANNELS, 1)}
     playlist = ["#EXTM3U"]
     status = []
     for channel, state in results:
@@ -258,7 +273,9 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
             status[-1]["artwork"] = "held_" + type(exc).__name__
         active.append(item)
         group = GROUPS.get(slug, "saudi")
-        grouped.setdefault(group, []).append(item)
+        number = channel_numbers[slug]
+        stream_label = f"{number:02d} | {name}"
+        channel_streams.append({"name": stream_label, "title": stream_label, "description": GROUP_NAMES.get(group, "Saudi Live TV"), "url": url, "behaviorHints": {"notWebReady": True}})
         label = GROUP_NAMES.get(group, "Saudi Live TV")
         logo = item.get("poster", "")
         playlist.extend([f'#EXTINF:-1 tvg-id="{slug}" tvg-logo="{logo}" group-title="{label}",{name}', url])
@@ -266,23 +283,33 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
         write_json(root, "stream/tv/" + item["id"] + ".json",
                    {"streams": [{"name": "Live HLS", "title": name, "url": url,
                                   "behaviorHints": {"notWebReady": True}}]})
-    write_json(root, "catalog/tv/" + CATALOG + ".json", {"metas": grouped.get("saudi", [])})
-    catalogs = [{"type": "tv", "id": CATALOG, "name": "Saudi Live TV"}] if grouped.get("saudi") else []
-    for group, label in GROUP_NAMES.items():
-        if not grouped.get(group):
-            continue
-        write_json(root, "catalog/tv/" + group + ".json", {"metas": grouped[group]})
-        catalogs.append({"type":"tv","id":group,"name":label})
+    # Keep individual stream routes for previously saved channel items, but expose
+    # exactly one browse item with all passing channels as alternative sources.
+    tv_id = PREFIX + "tv"
+    catalogs = []
+    tv_items = []
+    if channel_streams:
+        poster = tv_poster(root, base_url)
+        tv_item = {"id": tv_id, "type": "tv", "name": "TV",
+                   "poster": poster, "posterShape": "poster",
+                   "description": "Live channels. Open the player source selector to switch channels."}
+        tv_items.append(tv_item)
+        write_json(root, "meta/tv/" + tv_id + ".json", {"meta": tv_item})
+        write_json(root, "stream/tv/" + tv_id + ".json", {"streams": channel_streams})
+        catalogs = [{"type": "tv", "id": CATALOG, "name": "Live TV"}]
+    write_json(root, "catalog/tv/" + CATALOG + ".json", {"metas": tv_items})
+    assert len(channel_streams) == len(active)
+    assert len(tv_items) <= 1
     (root / "channels.m3u").write_text("\n".join(playlist) + "\n", encoding="utf-8")
     write_json(root, "manifest.json", {
-        "id": "com.n1.saudi-live", "version": "0.2.0",
+        "id": "com.n1.saudi-live", "version": "0.3.0",
         "name": "N1 Live TV", "description": "Free-to-air channels with build-time HLS checks.",
         "types": ["tv"], "resources": ["catalog", "meta", "stream"],
         "idPrefixes": [PREFIX],
         "catalogs": catalogs
     })
     write_json(root, "status.json", {"checked_at": datetime.now(timezone.utc).isoformat(),
-                                    "active": len(active), "channels": status,
+                                    "active": len(active), "catalog_items": len(tv_items), "mode": "single_tv_channel_selector", "channels": status,
                                     "limitation": "HTTP HLS checks only; not device playback or rights certification."})
     print("Saudi live pilot:", len(active), "of", len(CHANNELS), "passed")
 
