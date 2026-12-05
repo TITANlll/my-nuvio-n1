@@ -28,6 +28,11 @@ jobs:
       - run: python -m pip install Pillow==11.3.0 openpyxl==3.1.5
       - name: Run offline regression tests
         run: python -m unittest discover -s tests -v
+      - name: Probe Saudi live pilot sources on review branches
+        if: github.event_name == 'pull_request'
+        run: |
+          python saudi_live.py
+          cat site/saudi-live/status.json
 
   build:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -60,6 +65,8 @@ jobs:
           test -n "$TRAKT_CLIENT_ID" || { echo 'Missing TRAKT_CLIENT_ID repository secret'; exit 1; }
           test -n "$APISH_API_KEY" || { echo 'Missing APISH_API_KEY repository secret'; exit 1; }
           python generate.py
+      - name: Generate isolated Saudi live TV pilot
+        run: python saudi_live.py
       - name: Select Pages artifact for this build attempt
         id: artifact_name
         run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
