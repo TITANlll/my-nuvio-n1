@@ -14,6 +14,15 @@ CHANNELS = [
     ("quran", "Quran TV | القرآن الكريم", "https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8", "https://www.aloula.sa/"),
     ("sunnah", "Sunnah TV | السنة النبوية", "https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8", "https://www.aloula.sa/"),
 ]
+# Artwork URLs sourced from public channel-logo metadata; not a rights certification.
+LOGOS = {
+    "arabiya": "https://i.imgur.com/NXFkYFj.png",
+    "hadath": "https://i.imgur.com/De4SEWE.png",
+    "saudi-tv": "https://i.imgur.com/GRQTndk.png",
+    "ekhbariya": "https://i.imgur.com/WcRlHQm.png",
+    "quran": "https://aloula.faulio.com/storage/mediagallery/da/6c/fullhd_7eaf7e165c4cad5b3a45eff65d2011e18be5d670.png",
+    "sunnah": "https://aloula.faulio.com/storage/mediagallery/33/92/fullhd_879e557011826f507a045b4e0b4c3b57ba93edae.png"
+}
 PREFIX = "n1live:"
 CATALOG = "saudi-live"
 ALLOWED_HOSTS = {"live.alarabiya.net", "cdn-globecast.akamaized.net"}
@@ -58,12 +67,40 @@ def check(channel):
     except Exception as exc:
         return channel, "held_" + type(exc).__name__
 
+def logo_card(slug, root, base_url):
+    """Validate image and fit without stretching on a neutral dark landscape card."""
+    from PIL import Image
+    from io import BytesIO
+    url = LOGOS[slug]
+    with urlopen(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=8) as response:
+        raw = response.read(4 * 1024 * 1024 + 1)
+    if len(raw) > 4 * 1024 * 1024:
+        raise ValueError("logo too large")
+    with Image.open(BytesIO(raw)) as source:
+        if source.width * source.height > 16000000:
+            raise ValueError("logo dimensions too large")
+        image = source.convert("RGBA")
+    bounds = image.getbbox()
+    if bounds:
+        image = image.crop(bounds)
+    image.thumbnail((560, 280), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", (640, 360), "#20242b")
+    canvas.alpha_composite(image, ((640-image.width)//2, (360-image.height)//2))
+    target = root / "logos" / (slug + ".png")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert("RGB").save(target, optimize=True)
+    return base_url.rstrip("/") + "/logos/" + slug + ".png"
+
 def write_json(root, path, data):
     target = root / path
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-def build(root=Path("site/saudi-live"), checker=check):
+def build(root=Path("site/saudi-live"), checker=check, artwork=None):
+    import os
+    base_url = os.environ.get("PAGE_URL", "https://titanlll.github.io/my-nuvio-n1").rstrip("/") + "/saudi-live"
+    if artwork is None:
+        artwork = logo_card if checker is check else lambda slug, root, base_url: LOGOS[slug]
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(checker, CHANNELS))
     active = []
@@ -75,6 +112,12 @@ def build(root=Path("site/saudi-live"), checker=check):
             continue
         item = {"id": PREFIX + slug, "type": "tv", "name": name,
                 "description": "Free-to-air live channel; network availability may vary."}
+        try:
+            card = artwork(slug, root, base_url)
+            item.update({"poster": card, "posterShape": "landscape", "logo": LOGOS[slug]})
+            status[-1]["artwork"] = "available"
+        except Exception as exc:
+            status[-1]["artwork"] = "held_" + type(exc).__name__
         active.append(item)
         write_json(root, "meta/tv/" + item["id"] + ".json", {"meta": item})
         write_json(root, "stream/tv/" + item["id"] + ".json",
