@@ -34,10 +34,10 @@ class TestSaudiLive(unittest.TestCase):
             self.assertEqual(hd_rendition("https://live.alarabiya.net/master.m3u8", lambda url: (manifest, url)), 0)
 
     def test_published_baseline_retained(self):
-        legacy = [ch for ch in CHANNELS if ch[0] not in HD_REQUIRED][:30]
+        legacy = [ch for ch in CHANNELS if ch[0] not in HD_REQUIRED][:30] + [next(ch for ch in CHANNELS if ch[0] in HD_REQUIRED)]
         previous = published_channels(lambda url: {"streams": [{"url": ch[2]} for ch in legacy]})
-        self.assertEqual(len(previous), 30)
-        new = next(ch for ch in CHANNELS if ch[0] in HD_REQUIRED)
+        self.assertEqual(len(previous), 31)
+        new = next(ch for ch in CHANNELS if ch[0] in HD_REQUIRED and ch[0] not in previous)
         rows = preserve_published([(legacy[0], "held_TimeoutError"), (new, "held_hd_not_confirmed")], previous)
         self.assertEqual(rows[0][1], RETAINED_STATE)
         self.assertEqual(rows[1][1], "held_hd_not_confirmed")
