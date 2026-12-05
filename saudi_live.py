@@ -154,6 +154,177 @@ EXPANSION = [
     "arabic"
   ]
 ]
+# Append-only expansion; existing channel IDs and numbers stay unchanged.
+EXPANSION += [
+  [
+    "dubai-tv",
+    "Dubai TV | دبي",
+    "https://dmisxthvll.cdn.mangomolo.com/dubaitv/smil:dubaitv.stream.smil/playlist.m3u8",
+    "https://www.dubaiplus.net/web/home",
+    "https://i.imgur.com/dWueFIE.png",
+    "uae"
+  ],
+  [
+    "sama-dubai",
+    "Sama Dubai | سما دبي",
+    "https://dmieigthvll.cdn.mangomolo.com/samadubai/smil:samadubai.stream.smil/chunklist.m3u8",
+    "https://www.dubaiplus.net/web/home",
+    "https://i.imgur.com/bF6I3N1.jpg",
+    "uae"
+  ],
+  [
+    "dubai-one",
+    "Dubai One",
+    "https://dminnvll.cdn.mangomolo.com/dubaione/smil:dubaione.stream.smil/playlist.m3u8",
+    "https://www.dubaiplus.net/web/home",
+    "https://i.imgur.com/WjJ8MHC.png",
+    "uae"
+  ],
+  [
+    "dubai-zaman",
+    "Dubai Zaman | دبي زمان",
+    "https://dmiffthftl.cdn.mangomolo.com/dubaizaman/smil:dubaizaman.stream.smil/chunklist.m3u8",
+    "https://www.dubaiplus.net/web/home",
+    "https://i.imgur.com/5Q5qMzP.png",
+    "uae"
+  ],
+  [
+    "dubai-sports1",
+    "Dubai Sports 1 | دبي الرياضية 1",
+    "https://dmidspta.cdn.mgmlcdn.com/dubaisports/smil:dubaisports.stream.smil/chunklist.m3u8",
+    "https://www.dubaiplus.net/web/home",
+    "https://i.imgur.com/iYgHR5D.png",
+    "uae"
+  ],
+  [
+    "dubai-sports2",
+    "Dubai Sports 2 | دبي الرياضية 2",
+    "https://dmitwlvvll.cdn.mgmlcdn.com/dubaisportshd/smil:dubaisportshd.smil/chunklist.m3u8",
+    "https://www.dubaiplus.net/web/home",
+    "https://i.imgur.com/PMJ7Zmo.png",
+    "uae"
+  ],
+  [
+    "dubai-racing1",
+    "Dubai Racing 1 | دبي ريسنغ 1",
+    "https://dmisvthvll.cdn.mangomolo.com/events/smil:events.smil/chunklist.m3u8",
+    "https://www.dubaiplus.net/web/home",
+    "https://i.imgur.com/eytrf0Y.png",
+    "uae"
+  ],
+  [
+    "dubai-racing2",
+    "Dubai Racing 2 | دبي ريسنغ 2",
+    "https://dmithrvll.cdn.mangomolo.com/dubairacing/smil:dubairacing.smil/chunklist.m3u8",
+    "https://www.dubaiplus.net/web/home",
+    "https://i.imgur.com/eytrf0Y.png",
+    "uae"
+  ],
+  [
+    "ktv2",
+    "KTV 2 | الكويت الثانية",
+    "https://kwtktv2ta.cdn.mangomolo.com/ktv2/smil:ktv2.stream.smil/chunklist.m3u8",
+    "https://media.gov.kw/Frequency.aspx?FreqType=DVBT2",
+    "",
+    "kuwait"
+  ],
+  [
+    "ktv-ethraa",
+    "KTV Ethraa | إثراء",
+    "https://kwtethta.cdn.mangomolo.com/eth/smil:eth.stream.smil/chunklist.m3u8",
+    "https://media.gov.kw/Frequency.aspx?FreqType=DVBT2",
+    "https://i.imgur.com/hqEbc49.png",
+    "kuwait"
+  ],
+  [
+    "bahrain-sport1",
+    "Bahrain Sports 1 | البحرين الرياضية 1",
+    "https://5c7b683162943.streamlock.net/live/ngrp:sportsone_all/playlist.m3u8",
+    "https://www.mia.gov.bh/",
+    "",
+    "bahrain"
+  ],
+  [
+    "bahrain-quran",
+    "Bahrain Quran | البحرين القرآن الكريم",
+    "https://5c7b683162943.streamlock.net/live/ngrp:bahrainquran_all/playlist.m3u8",
+    "https://www.mia.gov.bh/",
+    "",
+    "bahrain"
+  ],
+  [
+    "qatar-tv1",
+    "Qatar TV 1 | قطر",
+    "https://live.kwikmotion.com/qtv1live/qtv1.smil/playlist.m3u8",
+    "https://qna.org.qa/en/live-streaming-channel-page/",
+    "",
+    "qatar"
+  ],
+  [
+    "alrayyan",
+    "Al Rayyan | الريان",
+    "https://streamer7.qna.org.qa/148136749_live/148136749_296.sdp/playlist.m3u8",
+    "https://qna.org.qa/en/live-streaming-channel-page/",
+    "",
+    "qatar"
+  ],
+  [
+    "alkass1",
+    "Al Kass 1 | الكأس 1",
+    "https://liveeu-gcp.alkassdigital.net/alkass1-p/main.m3u8",
+    "https://qna.org.qa/en/live-streaming-channel-page/",
+    "",
+    "qatar"
+  ],
+  [
+    "alkass2",
+    "Al Kass 2 | الكأس 2",
+    "https://liveeu-gcp.alkassdigital.net/alkass2-p/main.m3u8",
+    "https://qna.org.qa/en/live-streaming-channel-page/",
+    "",
+    "qatar"
+  ],
+  [
+    "asharq",
+    "Asharq News | الشرق",
+    "https://live-news.asharq.com/asharq.m3u8",
+    "https://raw.githubusercontent.com/iptv-org/iptv/master/streams/sa.m3u",
+    "",
+    "news"
+  ],
+  [
+    "trt-arabi",
+    "TRT Arabi | تي آر تي عربي",
+    "https://tv-trtarabi.medya.trt.com.tr/master.m3u8",
+    "https://www.trtarabi.com/",
+    "https://i.imgur.com/dEfI2M9.png",
+    "news"
+  ],
+  [
+    "alaraby",
+    "Al Araby TV | التلفزيون العربي",
+    "https://live.kwikmotion.com/alaraby1live/alaraby_abr/playlist.m3u8",
+    "https://www.alaraby.com/",
+    "",
+    "news"
+  ],
+  [
+    "aj-mubasher",
+    "Al Jazeera Mubasher | الجزيرة مباشر",
+    "https://live-hls-web-ajm.getaj.net/AJM/index.m3u8",
+    "https://qna.org.qa/en/live-streaming-channel-page/",
+    "",
+    "news"
+  ],
+  [
+    "cnbc-arabiya",
+    "CNBC Arabia | سي إن بي سي عربية",
+    "https://cnbc-live.akamaized.net/cnbc/master.m3u8",
+    "https://raw.githubusercontent.com/iptv-org/iptv/master/streams/ae.m3u",
+    "",
+    "news"
+  ]
+]
 GROUPS = {row[0]: row[5] for row in EXPANSION}
 for row in EXPANSION:
     CHANNELS.append(tuple(row[:4]))
@@ -251,8 +422,21 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     base_url = os.environ.get("PAGE_URL", "https://titanlll.github.io/my-nuvio-n1").rstrip("/") + "/saudi-live"
     if artwork is None:
         artwork = logo_card if checker is check else lambda slug, root, base_url: LOGOS[slug]
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=10) as pool:
         results = list(pool.map(checker, CHANNELS))
+        # Retry a transient source failure once on real builds.
+        if checker is check:
+            failed = [i for i, (_, state) in enumerate(results) if state != "playlist_and_segment_reachable"]
+            for i, result in zip(failed, pool.map(checker, [CHANNELS[i] for i in failed])):
+                results[i] = result
+    # Never publish a regression that loses one of the 19 previously passing feeds.
+    # A failed build leaves the current Render release available.
+    if checker is check:
+        required = {"arabiya","hadath","saudi-tv","ekhbariya","quran","sunnah","aljazeera","aljazeera-en","france24-ar","dw-ar","sky-ar","bahrain-tv","bahrain-int","ktv1","ktv-arabi","oman-culture","sharjah","qatar-tv2","alrayyan-old"}
+        passing = {ch[0] for ch, state in results if state == "playlist_and_segment_reachable"}
+        missing = required - passing
+        if missing:
+            raise RuntimeError("Preserving current release: existing feeds failed checks: " + ", ".join(sorted(missing)))
     active = []
     channel_streams = []
     channel_numbers = {ch[0]: i for i, ch in enumerate(CHANNELS, 1)}
@@ -266,6 +450,8 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
         item = {"id": PREFIX + slug, "type": "tv", "name": name,
                 "description": "Free-to-air live channel; network availability may vary."}
         try:
+            if not LOGOS.get(slug):
+                raise ValueError("No verified artwork URL")
             card = artwork(slug, root, base_url)
             item.update({"poster": card, "posterShape": "landscape", "logo": LOGOS[slug]})
             status[-1]["artwork"] = "available"
@@ -302,7 +488,7 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     assert len(tv_items) <= 1
     (root / "channels.m3u").write_text("\n".join(playlist) + "\n", encoding="utf-8")
     write_json(root, "manifest.json", {
-        "id": "com.n1.saudi-live", "version": "0.3.0",
+        "id": "com.n1.saudi-live", "version": "0.4.0",
         "name": "N1 Live TV", "description": "Free-to-air channels with build-time HLS checks.",
         "types": ["tv"], "resources": ["catalog", "meta", "stream"],
         "idPrefixes": [PREFIX],
