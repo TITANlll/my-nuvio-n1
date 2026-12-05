@@ -591,11 +591,113 @@ def hd_rendition(url, loader=fetch):
             continue
     return 0
 
+def verify_dash(url, loader=fetch, min_height=720):
+    """Validate an unprotected dynamic MPD and an explicit recent video segment.
+    Only finite SegmentList/SegmentTimeline layouts are supported. No credentials,
+    license requests, token extraction, proxying or decryption.
+    """
+    import re
+    import xml.etree.ElementTree as ET
+    raw, final_url = loader(url)
+    if len(raw) > 1024 * 1024 or re.search(br"<!\s*(?:DOCTYPE|ENTITY)", raw, re.I):
+        return 0
+    root = ET.fromstring(raw)
+    def tag(node):
+        return node.tag.rsplit("}", 1)[-1]
+    def children(node, name):
+        return [n for n in node if tag(n) == name]
+    def first(node, name):
+        return next(iter(children(node, name)), None)
+    if tag(root) != "MPD" or root.get("type") != "dynamic":
+        return 0
+    if any(tag(n) in {"ContentProtection", "Laurl", "license", "pssh"} for n in root.iter()):
+        return 0
+    def base(parent, node):
+        b = first(node, "BaseURL")
+        return urljoin(parent, b.text.strip()) if b is not None and b.text else parent
+    candidates = []
+    for period in children(root, "Period")[-1:]:
+        for adapt in children(period, "AdaptationSet"):
+            for rep in children(adapt, "Representation"):
+                mime = rep.get("mimeType", adapt.get("mimeType", ""))
+                kind = rep.get("contentType", adapt.get("contentType", ""))
+                if kind != "video" and not mime.startswith("video/"):
+                    continue
+                height = int(rep.get("height", adapt.get("height", "0")))
+                if height < min_height or height <= 0:
+                    continue
+                rep_base = base(base(base(base(final_url, root), period), adapt), rep)
+                media = None
+                segment_list = next((x for n in (rep, adapt, period) if (x := first(n, "SegmentList")) is not None), None)
+                if segment_list is not None:
+                    entries = children(segment_list, "SegmentURL")
+                    if entries:
+                        media = entries[-1].get("media")
+                else:
+                    templates = [x for n in (period, adapt, rep) if (x := first(n, "SegmentTemplate")) is not None]
+                    attrs = {}
+                    timeline = None
+                    for template in templates:
+                        attrs.update(template.attrib)
+                        t = first(template, "SegmentTimeline")
+                        if t is not None:
+                            timeline = t
+                    if timeline is not None and attrs.get("media"):
+                        current = None
+                        number = int(attrs.get("startNumber", "1"))
+                        last_time = last_number = None
+                        for s in children(timeline, "S"):
+                            d = int(s.get("d", "0"))
+                            r = int(s.get("r", "0"))
+                            current = int(s.get("t")) if "t" in s.attrib else current
+                            if current is None or d <= 0 or r < 0 or r > 100000:
+                                last_time = None
+                                break
+                            last_time, last_number = current + d * r, number + r
+                            current += d * (r + 1)
+                            number += r + 1
+                        if last_time is not None:
+                            values = {"RepresentationID": rep.get("id"), "Bandwidth": rep.get("bandwidth"),
+                                      "Time": str(last_time), "Number": str(last_number)}
+                            def substitute(match):
+                                value = values.get(match.group(1))
+                                if value is None:
+                                    raise ValueError("Missing DASH template value")
+                                width = match.group(2)
+                                return value.zfill(int(width)) if width else value
+                            try:
+                                media = re.sub(r"\$(RepresentationID|Bandwidth|Time|Number)(?:%0([1-9][0-9]?)d)?\$", substitute, attrs["media"])
+                                if "$" in media:
+                                    media = None
+                            except ValueError:
+                                media = None
+                if media:
+                    candidates.append((height, urljoin(rep_base, media)))
+    for height, segment in sorted(candidates, reverse=True)[:12]:
+        try:
+            data, _ = loader(segment, 1024, True)
+            if data and not data.lstrip().lower().startswith((b"<", b"{", b"#extm3u")):
+                return height
+        except Exception:
+            continue
+    return 0
+
+# Only manually approved direct manifest URLs are resolved. MBC can be accepted
+# at any advertised resolution once a permitted clear source is identified.
+SD_ALLOWED = set()
+
+def check_dash(channel):
+    slug, _, url, _ = channel
+    height = verify_dash(url, min_height=1 if slug in SD_ALLOWED else 720)
+    return "dash_segment_reachable_" + str(height) if height else "held_dash_not_confirmed"
+
 def passed(state):
-    return state == "playlist_and_segment_reachable" or state.startswith("playlist_and_segment_reachable_hd_")
+    return state == "playlist_and_segment_reachable" or state.startswith(("playlist_and_segment_reachable_hd_", "dash_segment_reachable_"))
 
 def check(channel):
     try:
+        if urlparse(channel[2]).path.lower().endswith(".mpd"):
+            return channel, check_dash(channel)
         if channel[0] in HD_REQUIRED:
             height = hd_rendition(channel[2])
             return channel, f"playlist_and_segment_reachable_hd_{height}" if height else "held_hd_not_confirmed"
@@ -663,7 +765,7 @@ def published_channels(loader=None):
     payload = loader(endpoint)
     existing = {ch[2]: ch[0] for ch in CHANNELS}
     matched = {existing[s["url"]] for s in payload["streams"] if s.get("url") in existing}
-    if len(matched) < 31:
+    if len(matched) < 39:
         raise RuntimeError("Published baseline snapshot incomplete; keeping current deployment")
     return matched
 
@@ -714,17 +816,19 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
         active.append(item)
         group = GROUPS.get(slug, "saudi")
         number = channel_numbers[slug]
-        quality = state.rsplit("_", 1)[-1] + "p max" if state.startswith("playlist_and_segment_reachable_hd_") else ""
+        quality = state.rsplit("_", 1)[-1] + "p max" if state.startswith(("playlist_and_segment_reachable_hd_", "dash_segment_reachable_")) else ""
         if quality:
             status[-1]["advertised_hd"] = quality
-        stream_label = f"{number:02d} | {name}" + (f" | {quality}" if quality else "")
+        format_name = "DASH" if urlparse(url).path.lower().endswith(".mpd") else "HLS"
+        status[-1]["format"] = format_name
+        stream_label = f"{number:02d} | {name}" + (f" | {quality}" if quality else "") + (" | DASH" if format_name == "DASH" else "")
         channel_streams.append({"name": stream_label, "title": stream_label, "description": GROUP_NAMES.get(group, "Saudi Live TV"), "url": url, "behaviorHints": {"notWebReady": True}})
         label = GROUP_NAMES.get(group, "Saudi Live TV")
         logo = item.get("poster", "")
         playlist.extend([f'#EXTINF:-1 tvg-id="{slug}" tvg-logo="{logo}" group-title="{label}",{name}', url])
         write_json(root, "meta/tv/" + item["id"] + ".json", {"meta": item})
         write_json(root, "stream/tv/" + item["id"] + ".json",
-                   {"streams": [{"name": "Live HLS", "title": name, "url": url,
+                   {"streams": [{"name": "Live " + format_name, "title": name, "url": url,
                                   "behaviorHints": {"notWebReady": True}}]})
     # Keep individual stream routes for previously saved channel items, but expose
     # exactly one browse item with all passing channels as alternative sources.
@@ -745,15 +849,15 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     assert len(tv_items) <= 1
     (root / "channels.m3u").write_text("\n".join(playlist) + "\n", encoding="utf-8")
     write_json(root, "manifest.json", {
-        "id": "com.n1.saudi-live", "version": "0.6.0",
-        "name": "N1 Live TV", "description": "Free-to-air channels with build-time HLS checks.",
+        "id": "com.n1.saudi-live", "version": "0.7.0",
+        "name": "N1 Live TV", "description": "Free-to-air channels with build-time HLS and clear DASH checks.",
         "types": ["tv"], "resources": ["catalog", "meta", "stream"],
         "idPrefixes": [PREFIX],
         "catalogs": catalogs
     })
     write_json(root, "status.json", {"checked_at": datetime.now(timezone.utc).isoformat(),
                                     "active": len(active), "retained_unverified": retained_count, "catalog_items": len(tv_items), "mode": "single_tv_channel_selector", "channels": status,
-                                    "limitation": "New feeds require reachable advertised 720p+ HLS rendition; existing feeds retained without HD certification. No decoded-resolution, native-quality, device-playback or rights certification."})
+                                    "limitation": "New feeds require reachable advertised 720p+ HLS or supported clear DASH rendition; existing feeds retained without HD certification. No decoded-resolution, native-quality, device-playback or rights certification."})
     print("Saudi live pilot:", len(active) - retained_count, "freshly passed;", retained_count, "retained from published release;", len(active), "total")
     for row in status:
         if row.get("advertised_hd"):
