@@ -2,7 +2,7 @@ import unittest
 import tempfile
 import json
 from pathlib import Path
-from saudi_live import verify_hls, hd_rendition, build, CHANNELS
+from saudi_live import verify_hls, hd_rendition, build, CHANNELS, published_channels, preserve_published, RETAINED_STATE, HD_REQUIRED
 
 class TestSaudiLive(unittest.TestCase):
     def test_valid_live(self):
@@ -32,3 +32,16 @@ class TestSaudiLive(unittest.TestCase):
     def test_hd_gate_holds_unknown_or_sd(self):
         for manifest in (b"#EXTM3U\n#EXTINF:6,\nseg.ts\n", b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=640x360\nsd.m3u8\n"):
             self.assertEqual(hd_rendition("https://live.alarabiya.net/master.m3u8", lambda url: (manifest, url)), 0)
+
+    def test_published_baseline_retained(self):
+        legacy = [ch for ch in CHANNELS if ch[0] not in HD_REQUIRED][:30]
+        previous = published_channels(lambda url: {"streams": [{"url": ch[2]} for ch in legacy]})
+        self.assertEqual(len(previous), 30)
+        new = next(ch for ch in CHANNELS if ch[0] in HD_REQUIRED)
+        rows = preserve_published([(legacy[0], "held_TimeoutError"), (new, "held_hd_not_confirmed")], previous)
+        self.assertEqual(rows[0][1], RETAINED_STATE)
+        self.assertEqual(rows[1][1], "held_hd_not_confirmed")
+
+    def test_incomplete_baseline_blocks_release(self):
+        with self.assertRaises(RuntimeError):
+            published_channels(lambda url: {"streams": []})
