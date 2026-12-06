@@ -842,21 +842,28 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
                    "description": "Live channels. Open the player source selector to switch channels."}
         tv_items.append(tv_item)
         write_json(root, "meta/tv/" + tv_id + ".json", {"meta": tv_item})
-        write_json(root, "stream/tv/" + tv_id + ".json", {"streams": channel_streams})
+        # Keep verified direct streams unchanged. ATV is a separately labelled
+        # official YouTube source; Nuvio's client resolves ytId when supported.
+        # Do not count it as a validated direct feed or export it to M3U.
+        atv_trial = {"name": "ATV Türkiye | Official YouTube (Test)",
+                     "title": "ATV Türkiye | Official YouTube (Test)",
+                     "description": "Official live broadcast; native YouTube resolution requires a compatible Nuvio build.",
+                     "ytId": "tUjC5Z1X96Q"}
+        write_json(root, "stream/tv/" + tv_id + ".json", {"streams": channel_streams + [atv_trial]})
         catalogs = [{"type": "tv", "id": CATALOG, "name": "Live TV"}]
     write_json(root, "catalog/tv/" + CATALOG + ".json", {"metas": tv_items})
     assert len(channel_streams) == len(active)
     assert len(tv_items) <= 1
     (root / "channels.m3u").write_text("\n".join(playlist) + "\n", encoding="utf-8")
     write_json(root, "manifest.json", {
-        "id": "com.n1.saudi-live", "version": "0.7.0",
+        "id": "com.n1.saudi-live", "version": "0.7.1",
         "name": "N1 Live TV", "description": "Free-to-air channels with build-time HLS and clear DASH checks.",
         "types": ["tv"], "resources": ["catalog", "meta", "stream"],
         "idPrefixes": [PREFIX],
         "catalogs": catalogs
     })
     write_json(root, "status.json", {"checked_at": datetime.now(timezone.utc).isoformat(),
-                                    "active": len(active), "retained_unverified": retained_count, "catalog_items": len(tv_items), "mode": "single_tv_channel_selector", "channels": status,
+                                    "active": len(active), "retained_unverified": retained_count, "catalog_items": len(tv_items), "mode": "single_tv_channel_selector", "channels": status, "experimental_sources": [{"name": "ATV Türkiye", "type": "ytId", "state": "client_playback_unverified"}] if channel_streams else [],
                                     "limitation": "New feeds require reachable advertised 720p+ HLS or supported clear DASH rendition; existing feeds retained without HD certification. No decoded-resolution, native-quality, device-playback or rights certification."})
     print("Saudi live pilot:", len(active) - retained_count, "freshly passed;", retained_count, "retained from published release;", len(active), "total")
     for row in status:
