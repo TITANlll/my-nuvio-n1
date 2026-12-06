@@ -1,8 +1,8 @@
 [
   {
     "id": "cd3df8ac-44fa-4a90-8c81-80e55e22a005",
-    "title": "Streaming & Turkish",
-    "pinToTop": false,
+    "title": "Streaming Networks",
+    "pinToTop": true,
     "focusGlowEnabled": true,
     "viewMode": "TABBED_GRID",
     "showAllTab": true,
