@@ -44,3 +44,28 @@ class PrivateTVTests(unittest.TestCase):
         self.assertEqual(route("/" + "x"*40 + "/meta/tv/n1private%3Atv.json", "x"*40, merged)[1]["meta"]["name"], "TV-P")
         with self.assertRaises(ValueError):
             merge_existing(private, {"streams": streams[:10]})
+
+
+    def test_saudi_hd_requires_clear_live_segment(self):
+        from private_tv.saudi_hd import hd_height
+        master = b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000,RESOLUTION=1920x1080\nhd.m3u8\n"
+        media = b"#EXTM3U\n#EXTINF:6,\nsegment.ts\n"
+        def load(url, host, segment=False):
+            self.assertEqual(host, "example.org")
+            return b"\x47data" if segment else media if url.endswith("hd.m3u8") else master
+        self.assertEqual(hd_height("https://example.org/master.m3u8", load), 1080)
+        self.assertEqual(hd_height("https://example.org/master.m3u8", lambda *a: master.replace(b"1920x1080", b"640x360")), 0)
+        def protected(url, host, segment=False):
+            return media.replace(b"#EXTINF", b"#EXT-X-KEY:METHOD=AES-128,URI=\"key\"\n#EXTINF") if url.endswith("hd.m3u8") else master
+        self.assertEqual(hd_height("https://example.org/master.m3u8", protected), 0)
+
+    def test_saudi_hd_preserves_explicit_sources(self):
+        from private_tv.saudi_hd import expand
+        private = [{"name":"SBC","title":"SBC","url":"https://example.org/private.m3u8"}]
+        inherited = {"name":"Saudi TV","title":"Saudi TV","url":"https://example.org/sd.m3u8"}
+        def checker(url):
+            return 1080 if "bitmovin-saudi-tv" in url or "bitmovin-sbc" in url else 0
+        result = expand(private, private+[inherited], checker)
+        self.assertEqual(result[0], private[0])
+        self.assertEqual(len(result), 2)
+        self.assertIn("1080p", result[1]["description"])

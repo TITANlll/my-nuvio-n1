@@ -3,6 +3,7 @@ import hmac
 import json
 import os
 import re
+from private_tv.saudi_hd import expand
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, unquote
 from urllib.request import Request, urlopen
@@ -80,7 +81,7 @@ def route(path, token, channels):
     endpoint = unquote(parts[2])
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.1.0", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.2.0", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}]}
     if endpoint == "catalog/tv/" + CATALOG + ".json":
         return 200, {"metas": [meta]}
     if endpoint == "meta/tv/" + ITEM + ".json":
@@ -109,7 +110,7 @@ if __name__ == "__main__":
     try:
         key, channels = config(os.environ)
         if key:
-            channels = merge_existing(channels, read_existing_selector())
+            channels = expand(channels, merge_existing(channels, read_existing_selector()))
     except Exception:
         raise SystemExit("Private TV configuration or existing selector unavailable; refusing startup") from None
     http = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler)
