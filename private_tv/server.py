@@ -5,6 +5,7 @@ import os
 import re
 from private_tv.saudi_hd import expand
 from private_tv import hd_catalog
+from threading import Thread
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, unquote
 from urllib.request import Request, urlopen
@@ -136,7 +137,11 @@ if __name__ == "__main__":
     http = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler)
     http.access_key, http.channels = key, channels
     http.base = os.environ.get("RENDER_EXTERNAL_URL", "https://n1-private-live-v2.onrender.com").rstrip("/")
-    http.hd = hd_catalog.build(channels) if key else {}
-    print("Saudi HD catalog:", ", ".join(m["name"] for m, _ in http.hd.values()), flush=True)
+    http.hd = {}
+    def load_hd_catalog():
+        http.hd = hd_catalog.build(channels)
+        print("Saudi HD catalog:", ", ".join(m["name"] for m, _ in http.hd.values()), flush=True)
+    if key:
+        Thread(target=load_hd_catalog, daemon=True).start()
     print(f"TV-P service listening; {len(channels)} configured direct channels; no credentials or URLs logged", flush=True)
     http.serve_forever()
