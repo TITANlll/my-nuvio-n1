@@ -76,6 +76,7 @@ def merge_existing(private_channels, published):
 
 ALOULA = {
     "sauditv": ("saudia", "السعودية"),
+    "sunnahtv": ("sunna", "السنة النبوية"),
     "qurantv": ("quran", "القرآن الكريم"),
     "alekhbariya": ("ikhbariya", "الإخبارية"),
 }
