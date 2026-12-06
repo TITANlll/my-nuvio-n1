@@ -69,3 +69,34 @@ class PrivateTVTests(unittest.TestCase):
         self.assertEqual(result[0], private[0])
         self.assertEqual(len(result), 2)
         self.assertIn("1080p", result[1]["description"])
+
+    def test_saudi_collection_routes_and_adaptive_audio(self):
+        from private_tv import hd_catalog
+        self.assertEqual(len({hd_catalog.key(r["name"]) for r in hd_catalog.LINEUP}), 51)
+        source = "https://example.org/live/index.m3u8"
+        master = b'''#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="ar",LANGUAGE="ar",NAME="Arabic",URI="audio.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=640x360,AUDIO="ar"
+sd.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=2200000,RESOLUTION=1280x720,AUDIO="ar"
+hd.m3u8
+'''
+        def load(url, host, segment=False):
+            if url == source:
+                return master
+            return b"\x47data" if segment else b"#EXTM3U\n#EXTINF:6,\nseg.ts"
+        playlist = hd_catalog.hd_master(source, load)
+        self.assertIn('URI="https://example.org/live/audio.m3u8"', playlist)
+        self.assertIn("https://example.org/live/hd.m3u8", playlist)
+        self.assertNotIn("sd.m3u8", playlist)
+        hd = hd_catalog.build([{"name": "MBC 1", "url": source}], lambda u: playlist if u == source else None)
+        token = "a" * 40
+        base = "https://example.org"
+        def read(endpoint):
+            return route("/" + token + "/" + endpoint, token, [], hd, base)
+        _, catalog = read("catalog/tv/saudi-arabia-hd.json")
+        self.assertEqual([m["name"] for m in catalog["metas"]], ["MBC 1"])
+        slug = catalog["metas"][0]["id"]
+        self.assertEqual(read("meta/tv/" + slug + ".json")[1]["meta"], catalog["metas"][0])
+        self.assertEqual(read("stream/tv/" + slug + ".json")[1]["streams"][0]["url"],
+                         base + "/" + token + "/hd/" + slug + ".m3u8")

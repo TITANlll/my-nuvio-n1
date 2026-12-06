@@ -1,0 +1,256 @@
+[
+  {
+    "name": "Saudi TV",
+    "group": "National",
+    "logo": "https://i.imgur.com/GRQTndk.png"
+  },
+  {
+    "name": "SBC",
+    "group": "National",
+    "logo": "https://upload.wikimedia.org/wikipedia/el/d/d6/Sbc.PNG"
+  },
+  {
+    "name": "Al Ekhbariya",
+    "group": "National",
+    "logo": "https://i.imgur.com/WcRlHQm.png"
+  },
+  {
+    "name": "Quran TV",
+    "group": "National",
+    "logo": "https://aloula.faulio.com/storage/mediagallery/da/6c/fullhd_7eaf7e165c4cad5b3a45eff65d2011e18be5d670.png"
+  },
+  {
+    "name": "Sunnah TV",
+    "group": "National",
+    "logo": "https://aloula.faulio.com/storage/mediagallery/33/92/fullhd_879e557011826f507a045b4e0b4c3b57ba93edae.png"
+  },
+  {
+    "name": "Thikrayat",
+    "group": "National",
+    "logo": "https://i.imgur.com/AKa1X9d.png"
+  },
+  {
+    "name": "Saudi Now",
+    "group": "National",
+    "logo": "https://i.imgur.com/sEOjApe.png"
+  },
+  {
+    "name": "KSA Sports 1",
+    "group": "National",
+    "logo": "https://i.imgur.com/ONKNOAp.png"
+  },
+  {
+    "name": "KSA Sports 2",
+    "group": "National",
+    "logo": "https://i.imgur.com/v8ULLqg.png"
+  },
+  {
+    "name": "KSA Sports 3",
+    "group": "National",
+    "logo": "https://i.imgur.com/BXfCvez.png"
+  },
+  {
+    "name": "MBC 1",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/nDXLpQZ.png"
+  },
+  {
+    "name": "MBC 2",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/n9mSHuP.png"
+  },
+  {
+    "name": "MBC 3",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/PVt8OPN.png"
+  },
+  {
+    "name": "MBC 4",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/BcXASJp.png"
+  },
+  {
+    "name": "MBC 5",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/fRWaDyF.png"
+  },
+  {
+    "name": "MBC Action",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/OWZAghw.png"
+  },
+  {
+    "name": "MBC Max",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/A02CptP.png"
+  },
+  {
+    "name": "MBC Drama",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/g5PWnqp.png"
+  },
+  {
+    "name": "MBC+ Drama",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/lxWdjXG.png"
+  },
+  {
+    "name": "MBC Bollywood",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/TTAGFHG.png"
+  },
+  {
+    "name": "MBC Masr",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/o2elx0u.png"
+  },
+  {
+    "name": "MBC Masr 2",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/KHo7Gtn.png"
+  },
+  {
+    "name": "MBC Masr Drama",
+    "group": "MBC Group",
+    "logo": "https://media0070.elcinema.com/tvguide/1399_1.png"
+  },
+  {
+    "name": "MBC Iraq",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/D0LxiPE.png"
+  },
+  {
+    "name": "MBC Persia",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/4FXiyjn.png"
+  },
+  {
+    "name": "Wanasah",
+    "group": "MBC Group",
+    "logo": "https://i.imgur.com/nLtiXNf.png"
+  },
+  {
+    "name": "Al Thaqafiya",
+    "group": "MBC Group",
+    "logo": "https://shahid.mbc.net/mediaObject/55f69983-5b4b-47c7-9c25-06ed5ad860a4?height=auto&width=512&croppingPoint=&version=1&type=jpeg"
+  },
+  {
+    "name": "Rotana Khalijia",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/6HMluzv.png"
+  },
+  {
+    "name": "Rotana Cinema KSA",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/pGgp38I.png"
+  },
+  {
+    "name": "Rotana Cinema Egypt",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/dGlKoLW.png"
+  },
+  {
+    "name": "Rotana Drama",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/btnhPjZ.png"
+  },
+  {
+    "name": "Rotana Classic",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/pMMUvkt.png"
+  },
+  {
+    "name": "Rotana Comedy",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/IlT8U6S.png"
+  },
+  {
+    "name": "Rotana Aflam+",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/DLDfFpu.png"
+  },
+  {
+    "name": "Rotana+",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/mJEGaQ8.png"
+  },
+  {
+    "name": "Rotana Music",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/2zFQbQi.png"
+  },
+  {
+    "name": "Rotana Clip",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/nhREk0o.png"
+  },
+  {
+    "name": "Rotana Kids",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/YQKf0tq.png"
+  },
+  {
+    "name": "LBC",
+    "group": "Rotana Group",
+    "logo": "https://s3.eu-central-1.amazonaws.com/rotana.website/channels/1688402500.webp"
+  },
+  {
+    "name": "Al Resalah",
+    "group": "Rotana Group",
+    "logo": "https://i.imgur.com/7o4HgrP.png"
+  },
+  {
+    "name": "Al Arabiya",
+    "group": "News and documentaries",
+    "logo": "https://shahid.mbc.net/mediaObject/a4c125db-ede8-4970-9eed-963948c78651?height=auto&width=512&croppingPoint=&version=1&type=png"
+  },
+  {
+    "name": "Al Hadath",
+    "group": "News and documentaries",
+    "logo": "https://i.imgur.com/De4SEWE.png"
+  },
+  {
+    "name": "Asharq News",
+    "group": "News and documentaries",
+    "logo": "https://i.imgur.com/bqRC3sl.png"
+  },
+  {
+    "name": "Asharq Bloomberg",
+    "group": "News and documentaries"
+  },
+  {
+    "name": "Asharq Discovery",
+    "group": "News and documentaries",
+    "logo": "https://i.imgur.com/Czxi7yk.png"
+  },
+  {
+    "name": "Asharq Documentary",
+    "group": "News and documentaries",
+    "logo": "https://i.imgur.com/v6VsFEt.png"
+  },
+  {
+    "name": "Thmanyah 1",
+    "group": "Sports",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Thmanyah_Logo.svg/500px-Thmanyah_Logo.svg.png"
+  },
+  {
+    "name": "Thmanyah 2",
+    "group": "Sports",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Thmanyah_Logo.svg/500px-Thmanyah_Logo.svg.png"
+  },
+  {
+    "name": "Thmanyah 3",
+    "group": "Sports",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Thmanyah_Logo.svg/500px-Thmanyah_Logo.svg.png"
+  },
+  {
+    "name": "SSC News",
+    "group": "Sports",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/a/af/Saudi_Sports_Company_logo_20210721.png"
+  },
+  {
+    "name": "24 Sports",
+    "group": "Sports",
+    "logo": "https://i.imgur.com/Wob8bz1.png"
+  }
+]

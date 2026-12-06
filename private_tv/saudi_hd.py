@@ -66,18 +66,26 @@ def hd_height(url, loader=fetch):
         if width >= 1280 and height >= 720:
             variants.append((height, urljoin(url, lines[i+1].strip())))
     # Bound work; no credentials, spoofed headers, proxy, or alternate region.
-    for height, variant in sorted(variants, reverse=True)[:1]:
-        media = clear_lines(loader(variant, host))
-        segments = [x.strip() for x in media if x.strip() and not x.startswith("#")]
-        if not segments or not any(x.startswith("#EXTINF:") for x in media):
+    for height, variant in sorted(set(variants), reverse=True)[:3]:
+        try:
+            media = clear_lines(loader(variant, host))
+            segments = [x.strip() for x in media if x.strip() and not x.startswith("#")]
+            if not any(x.startswith("#EXTINF:") for x in media):
+                continue
+            for segment in reversed(segments[-2:]):
+                try:
+                    data = loader(urljoin(variant, segment), host, True)
+                except (OSError, ValueError):
+                    continue
+                if data and not data.lstrip().startswith((b"<", b"{", b"#")):
+                    return height
+        except (OSError, ValueError):
             continue
-        data = loader(urljoin(variant, segments[-1]), host, True)
-        if data and not data.lstrip().startswith((b"<", b"{", b"#")):
-            return height
     return 0
 
 def channel_key(name):
     name = re.sub(r"^\d+\s*\|\s*", "", name).split(" | ", 1)[0].lower()
+    name = name.replace("+", "plus")
     name = re.sub(r"\b(?:full\s*hd|hd|fhd|720p|1080p)\b", "", name)
     return re.sub(r"[^a-z0-9]", "", name)
 

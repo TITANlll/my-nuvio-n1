@@ -4,6 +4,7 @@ import json
 import os
 import re
 from private_tv.saudi_hd import expand
+from private_tv import hd_catalog
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, unquote
 from urllib.request import Request, urlopen
@@ -72,7 +73,8 @@ def merge_existing(private_channels, published):
                        "description": description, "behaviorHints": {"notWebReady": True}})
     return result
 
-def route(path, token, channels):
+def route(path, token, channels, hd=None, base=""):
+    hd = hd or {}
     if path == "/health":
         return 200, {"ok": True}
     parts = path.split("/", 2)
@@ -81,7 +83,24 @@ def route(path, token, channels):
     endpoint = unquote(parts[2])
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.2.0", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.2.1", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}]}
+    if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
+        return 200, {"metas": [meta for meta, _ in hd.values()]}
+    for prefix, suffix in (("meta/tv/", ".json"), ("stream/tv/", ".json"), ("hd/", ".m3u8")):
+        if endpoint.startswith(prefix) and endpoint.endswith(suffix):
+            identifier = endpoint[len(prefix):-len(suffix)]
+            if identifier in hd:
+                meta, source = hd[identifier]
+                if prefix == "meta/tv/":
+                    return 200, {"meta": meta}
+                if prefix == "hd/":
+                    try:
+                        playlist = hd_catalog.hd_master(source)
+                    except (OSError, ValueError):
+                        playlist = None
+                    return (200, playlist) if playlist else (503, {"error": "HD source unavailable"})
+                return 200, {"streams": [{"name": meta["name"], "title": "Auto HD",
+                                         "url": f"{base}/{token}/hd/{identifier}.m3u8"}]}
     if endpoint == "catalog/tv/" + CATALOG + ".json":
         return 200, {"metas": [meta]}
     if endpoint == "meta/tv/" + ITEM + ".json":
@@ -94,10 +113,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
     def do_GET(self):
-        status, payload = route(urlsplit(self.path).path, self.server.access_key, self.server.channels)
-        raw = json.dumps(payload, ensure_ascii=False).encode()
+        status, payload = route(urlsplit(self.path).path, self.server.access_key, self.server.channels, self.server.hd, self.server.base)
+        playlist = isinstance(payload, str)
+        raw = payload.encode() if playlist else json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", "application/vnd.apple.mpegurl" if playlist else "application/json; charset=utf-8")
         self.send_header("Cache-Control", "private, no-store, max-age=0")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Robots-Tag", "noindex, nofollow")
@@ -115,5 +135,8 @@ if __name__ == "__main__":
         raise SystemExit("Private TV configuration or existing selector unavailable; refusing startup") from None
     http = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler)
     http.access_key, http.channels = key, channels
+    http.base = os.environ.get("RENDER_EXTERNAL_URL", "https://n1-private-live-v2.onrender.com").rstrip("/")
+    http.hd = hd_catalog.build(channels) if key else {}
+    print("Saudi HD catalog:", ", ".join(m["name"] for m, _ in http.hd.values()), flush=True)
     print(f"TV-P service listening; {len(channels)} configured direct channels; no credentials or URLs logged", flush=True)
     http.serve_forever()
