@@ -5,6 +5,7 @@ import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, unquote
+from urllib.request import Request, urlopen
 
 ADDON_ID = "com.n1.private.live"
 ITEM = "n1private:tv"
@@ -30,6 +31,46 @@ def config(env):
         channels.append({"name": name, "title": name, "url": url, "behaviorHints": {"notWebReady": True}})
     return token, channels
 
+PUBLIC_SELECTOR = "https://n1-live-tv.onrender.com/saudi-live/stream/tv/n1live:tv.json"
+
+def read_existing_selector():
+    # This is our already-published catalog, not a third-party player scraper.
+    request = Request(PUBLIC_SELECTOR, headers={"User-Agent": "N1-TV-P/2.1", "Cache-Control": "no-cache"})
+    with urlopen(request, timeout=12) as response:
+        if response.geturl() != PUBLIC_SELECTOR:
+            raise ValueError("Unexpected selector redirect")
+        raw = response.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024:
+            raise ValueError("Existing selector too large")
+        return json.loads(raw)
+
+def merge_existing(private_channels, published):
+    streams = published.get("streams")
+    if not isinstance(streams, list):
+        raise ValueError("Invalid existing selector")
+    direct = [s for s in streams if isinstance(s, dict) and s.get("url") and not s.get("ytId")]
+    if len(direct) < 39 or len({s["url"] for s in direct}) < 39:
+        raise ValueError("Incomplete existing selector; preserving previous deployment")
+    result = [dict(s) for s in private_channels]
+    seen = {s["url"] for s in result}
+    for stream in direct:
+        url = stream.get("url")
+        name = re.sub(r"^\d+\s*\|\s*", "", stream.get("title", "")).strip()
+        description = stream.get("description", "")
+        if not name or len(name) > 100 or not isinstance(description, str):
+            raise ValueError("Invalid existing channel metadata")
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+            raise ValueError("Invalid existing direct stream")
+        if re.search(r"\b(?:TRT|ATV|Turkey|Turkish|Egypt|Egyptian|Masr)\b|Türkiye", name + " " + description, re.I):
+            continue
+        if url in seen:
+            continue
+        seen.add(url)
+        result.append({"name": name, "title": name, "url": url,
+                       "description": description, "behaviorHints": {"notWebReady": True}})
+    return result
+
 def route(path, token, channels):
     if path == "/health":
         return 200, {"ok": True}
@@ -37,9 +78,9 @@ def route(path, token, channels):
     if len(parts) != 3 or not token or not hmac.compare_digest(parts[1].encode(), token.encode()):
         return 404, {"error": "Not found"}
     endpoint = unquote(parts[2])
-    meta = {"id": ITEM, "type": "tv", "name": "Private TV", "posterShape": "landscape"}
+    meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.0.1", "name": "N1 Private TV", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "Private TV", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.1.0", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}]}
     if endpoint == "catalog/tv/" + CATALOG + ".json":
         return 200, {"metas": [meta]}
     if endpoint == "meta/tv/" + ITEM + ".json":
@@ -67,9 +108,11 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     try:
         key, channels = config(os.environ)
-    except (ValueError, TypeError):
-        raise SystemExit("Invalid private TV configuration; refusing startup") from None
+        if key:
+            channels = merge_existing(channels, read_existing_selector())
+    except Exception:
+        raise SystemExit("Private TV configuration or existing selector unavailable; refusing startup") from None
     http = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler)
     http.access_key, http.channels = key, channels
-    print("Private TV service listening; no credentials or URLs logged", flush=True)
+    print(f"TV-P service listening; {len(channels)} configured direct channels; no credentials or URLs logged", flush=True)
     http.serve_forever()
