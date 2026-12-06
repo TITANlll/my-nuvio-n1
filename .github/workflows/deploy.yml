@@ -65,6 +65,8 @@ jobs:
           test -n "$TRAKT_CLIENT_ID" || { echo 'Missing TRAKT_CLIENT_ID repository secret'; exit 1; }
           test -n "$APISH_API_KEY" || { echo 'Missing APISH_API_KEY repository secret'; exit 1; }
           python generate.py
+      - name: Mirror current N1 Live TV into the main collection addon
+        run: python live_tv_collection.py
       - name: Generate isolated Saudi live TV pilot
         run: python saudi_live.py
       - name: Select Pages artifact for this build attempt

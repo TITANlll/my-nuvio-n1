@@ -9,6 +9,7 @@ import re
 from urllib.parse import quote
 from urllib.request import urlopen
 from browse_catalogs import BROWSE_GROUPS, BROWSE_PAGE_SIZE
+from live_tv_collection import ITEM as LIVE_TV_ITEM, CATALOG as LIVE_TV_CATALOG, validate as validate_live_tv
 from generate import COLLECTION_NETWORKS, COLLECTION_PRESETS, ROOT, collection_network
 
 
@@ -61,6 +62,8 @@ def verify(base, expected_version=None):
         raise ValueError('Unexpected addon manifest')
     for resource in manifest['resources']:
         if resource == 'catalog':
+            continue
+        if resource == {'name': resource.get('name'), 'types': ['tv'], 'idPrefixes': [LIVE_TV_ITEM]} and resource.get('name') in ('meta', 'stream'):
             continue
         if (resource.get('idPrefixes') == ['n1shahid-'] and resource.get('name') in ('meta', 'stream')
                 and set(resource.get('types', [])) <= {'series', 'movie', 'tv'}):
@@ -120,6 +123,26 @@ def verify(base, expected_version=None):
             raise ValueError('Unexpected change to Home catalog visibility')
         if network in COLLECTION_NETWORKS:
             collection_routes.setdefault(network, set()).add(key)
+        if key == ('tv', LIVE_TV_CATALOG):
+            if key in seen or catalog.get('showInHome') is not False:
+                raise ValueError('Duplicate or visible Home TV catalog')
+            seen.add(key)
+            validate_live_tv(
+                read_json(f'{base}/catalog/tv/{LIVE_TV_CATALOG}.json'),
+                read_json(f'{base}/meta/tv/{LIVE_TV_ITEM}.json'),
+                read_json(f'{base}/stream/tv/{LIVE_TV_ITEM}.json'))
+            for name in ('meta', 'stream'):
+                if {'name': name, 'types': ['tv'], 'idPrefixes': [LIVE_TV_ITEM]} not in manifest['resources']:
+                    raise ValueError('Missing TV playback resource')
+            for filename in COLLECTION_PRESETS:
+                folders = [f for c in read_json(f'{base}/{filename}') for f in c['folders'] if f.get('title') == 'TV']
+                if len(folders) != 1:
+                    raise ValueError('TV collection tile missing')
+                for field in ('catalogSources', 'sources'):
+                    sources = folders[0][field]
+                    if len(sources) != 1 or (sources[0].get('addonId'), sources[0].get('type'), sources[0].get('catalogId')) != (manifest['id'], 'tv', LIVE_TV_CATALOG):
+                        raise ValueError('TV collection not linked to main addon')
+            continue
         if key in seen or key[0] not in (('movie', 'series', 'tv') if network == 'shahid' else ('movie', 'series')):
             raise ValueError('Invalid or duplicate catalog')
         seen.add(key)
@@ -190,6 +213,8 @@ def verify(base, expected_version=None):
         if (paginated != planned_routes
                 or any(catalog['id'].startswith('browse_mood_') for catalog in catalogs)):
             raise ValueError('Missing genre rows or obsolete mood catalogs in the manifest')
+    if expected_version and tuple(map(int, expected_version.split('.'))) >= (1, 10, 27) and ('tv', LIVE_TV_CATALOG) not in seen:
+        raise ValueError('Missing main addon Live TV catalog')
     if collection_routes:
         verify_collection_presets(base, manifest['id'], collection_routes)
         counts = ', '.join(f'{network}={len(routes)}' for network, routes in sorted(collection_routes.items()))
