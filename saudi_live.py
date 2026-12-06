@@ -863,5 +863,33 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
         if row.get("advertised_hd"):
             print("HD feed:", row["name"], row["advertised_hd"])
 
+def build_shahid_bridge(root=Path("site/shahid-bridge")):
+    """Isolated experimental external destinations; never direct video URLs."""
+    channels = [
+        ("MBC 1", "https://shahid.mbc.net/en/livestream/MBC1/livechannel-387248"),
+        ("MBC Action", "https://shahid.mbc.net/en/livestream/MBC-Action/livechannel-400921"),
+        ("MBC Max", "https://shahid.mbc.net/ar/livestream/mbc-max/livechannel-400924"),
+        ("MBC Drama", "https://shahid.mbc.net/en/livestream/mbc-drama/livechannel-816781"),
+        ("MBC Masr", "https://shahid.mbc.net/en/livestream/MBC-Masr/livechannel-816776"),
+    ]
+    # Separate catalog and prefix avoid changing the working N1 selector.
+    bridge_id = "n1shahid:tv"
+    meta = {"id": bridge_id, "type": "tv", "name": "Shahid Live TV (Test)",
+            "description": "Official Shahid channel pages open externally. App routing and playback depend on your device and Shahid access. VIP may be required."}
+    streams = [{"name": name + " | Open Shahid", "title": name,
+                "description": "Official external destination; not direct ExoPlayer playback",
+                "externalUrl": url} for name, url in channels]
+    assert all(urlparse(s["externalUrl"]).hostname == "shahid.mbc.net" and "url" not in s for s in streams)
+    write_json(root, "manifest.json", {
+        "id": "com.n1.shahid-bridge", "version": "0.1.0", "name": "N1 Shahid Bridge (Test)",
+        "description": "Open official Shahid live channel pages; no embedded streams.",
+        "types": ["tv"], "resources": ["catalog", "meta", "stream"],
+        "idPrefixes": ["n1shahid:"], "catalogs": [{"type": "tv", "id": "shahid-live", "name": "Shahid Live TV (Test)"}]})
+    write_json(root, "catalog/tv/shahid-live.json", {"metas": [meta]})
+    write_json(root, "meta/tv/" + bridge_id + ".json", {"meta": meta})
+    write_json(root, "stream/tv/" + bridge_id + ".json", {"streams": streams})
+    print("Shahid bridge:", len(streams), "official external destinations; device test required")
+
 if __name__ == "__main__":
     build()
+    build_shahid_bridge()
