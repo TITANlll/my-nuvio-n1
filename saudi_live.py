@@ -812,6 +812,42 @@ def format_selector(entries):
         result.append(dict(stream, name=label, title=label))
     return result
 
+# Official Aloula public live API; no login or credentials.
+ALOULA_SLUGS = {"saudi-tv": "saudiatv", "ekhbariya": "alekhbariya",
+                "quran": "qurantvsa", "sunnah": "sunnatvsa"}
+def aloula_hd_probe():
+    """Find potential HD upgrades without publishing time-limited URLs."""
+    def api(path):
+        url = "https://aloula.faulio.com/api/" + path
+        req = Request(url, headers={"User-Agent": "N1-Live-Health/1.0", "Origin": "https://www.aloula.sa",
+                                     "Referer": "https://www.aloula.sa/"})
+        with urlopen(req, timeout=7) as response:
+            if urlparse(response.geturl()).hostname != "aloula.faulio.com":
+                raise ValueError("Unexpected API redirect")
+            return json.loads(response.read(1024 * 1024))
+    try:
+        channels = api("v1/channels")
+        if not isinstance(channels, list):
+            raise ValueError("Unexpected channel catalog")
+    except Exception as exc:
+        return [{"slug": s, "state": "api_unavailable_" + type(exc).__name__} for s in ALOULA_SLUGS]
+    def probe(entry):
+        slug, page = entry
+        try:
+            match = next(ch for ch in channels if ch.get("url") == page and ch.get("has_live") is True and type(ch.get("id")) is int)
+            payload = api(f"v1.1/channels/{match['id']}/player")
+            url = payload["streams"]["hls"]
+            parsed = urlparse(url)
+            if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
+                return {"slug": slug, "state": "host_not_yet_approved"}
+            height = hd_rendition(url)
+            return {"slug": slug, "state": "hd_reachable" if height else "hd_not_confirmed",
+                    "advertised_height": height, "stable_url_not_certified": True}
+        except Exception as exc:
+            return {"slug": slug, "state": "held_" + type(exc).__name__}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return list(pool.map(probe, ALOULA_SLUGS.items()))
+
 def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     import os
     base_url = os.environ.get("PAGE_URL", "https://titanlll.github.io/my-nuvio-n1").rstrip("/") + "/saudi-live"
@@ -832,6 +868,9 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     if previous:
         results = preserve_published(results, previous)
     retained_count = sum(state == RETAINED_STATE for _, state in results)
+    aloula_report = aloula_hd_probe() if checker is check and base_url == PUBLISHED_BASE else []
+    for row in aloula_report:
+        print("Aloula HD probe:", json.dumps(row, ensure_ascii=False))
     active = []
     channel_streams = []
     playlist = ["#EXTM3U"]
@@ -904,7 +943,7 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
         "catalogs": catalogs
     })
     write_json(root, "status.json", {"checked_at": datetime.now(timezone.utc).isoformat(),
-                                    "active": len(active), "retained_unverified": retained_count, "catalog_items": len(tv_items), "mode": "single_tv_channel_selector", "channels": status, "experimental_sources": [{"name": "ATV Türkiye", "type": "ytId", "state": "client_playback_unverified"}] if channel_streams else [],
+                                    "active": len(active), "aloula_hd_probe": aloula_report, "retained_unverified": retained_count, "catalog_items": len(tv_items), "mode": "single_tv_channel_selector", "channels": status, "experimental_sources": [{"name": "ATV Türkiye", "type": "ytId", "state": "client_playback_unverified"}] if channel_streams else [],
                                     "limitation": "New feeds require reachable advertised 720p+ HLS or supported clear DASH rendition; existing feeds retained without HD certification. No decoded-resolution, native-quality, device-playback or rights certification."})
     print("Saudi live pilot:", len(active) - retained_count, "freshly passed;", retained_count, "retained from published release;", len(active), "total")
     for row in status:
