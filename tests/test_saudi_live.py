@@ -71,3 +71,16 @@ class TestSaudiLive(unittest.TestCase):
             return (mpd if url.endswith(".mpd") else b"\x00\x00\x00\x18stypdata"), url
         self.assertEqual(verify_dash("https://live.alarabiya.net/test.mpd", load), 0)
         self.assertEqual(verify_dash("https://live.alarabiya.net/test.mpd", load, min_height=1), 360)
+
+    def test_selector_sort_numbering_and_original_urls(self):
+        from saudi_live import format_selector
+        entries = [
+            ("trt1", {"title": "TRT 1", "url": "https://example.org/trt.m3u8"}),
+            ("arabiya", {"title": "Al Arabiya | العربية", "url": "https://example.org/arab.m3u8"}),
+            ("saudi-tv", {"title": "Saudi TV | السعودية", "url": "https://example.org/saudi.m3u8"}),
+            ("atv", {"title": "ATV Türkiye | Official YouTube (Test)", "ytId": "test"}),
+        ]
+        result = format_selector(entries)
+        self.assertEqual([s["name"] for s in result], ["01 | Saudi TV", "02 | Al Arabiya", "03 | ATV Türkiye (Test)", "04 | TRT 1"])
+        self.assertEqual({s["url"] for s in result if "url" in s}, {s["url"] for _, s in entries if "url" in s})
+        self.assertEqual(result[2]["ytId"], "test")
