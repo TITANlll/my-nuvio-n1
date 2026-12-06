@@ -74,6 +74,30 @@ def merge_existing(private_channels, published):
                        "description": description, "behaviorHints": {"notWebReady": True}})
     return result
 
+ALOULA = {
+    "sauditv": ("saudia", "السعودية"),
+    "alekhbariya": ("ikhbariya", "الإخبارية"),
+}
+
+def aloula_source(channel):
+    slug, title = ALOULA[channel]
+    origin = "https://aloula.faulio.com/api/"
+    def read(path):
+        with urlopen(origin + path, timeout=4) as response:
+            return json.loads(response.read(1024 * 1024))
+    rows = read("v1/channels")
+    for row in rows:
+        name = str(row.get("title", "")).replace("أ", "ا").replace("إ", "ا")
+        if row.get("url") != slug and title.replace("إ", "ا") not in name:
+            continue
+        if not row.get("has_live") or not isinstance(row.get("id"), int):
+            continue
+        url = read(f"v1.1/channels/{row['id']}/player")["streams"]["hls"]
+        parsed = urlsplit(url)
+        if parsed.scheme == "https" and parsed.hostname == "live.kwikmotion.com":
+            return url
+    return None
+
 def route(path, token, channels, hd=None, base=""):
     hd = hd or {}
     if path == "/health":
@@ -82,9 +106,23 @@ def route(path, token, channels, hd=None, base=""):
     if len(parts) != 3 or not token or not hmac.compare_digest(parts[1].encode(), token.encode()):
         return 404, {"error": "Not found"}
     endpoint = unquote(parts[2])
+    if endpoint.startswith("aloula/") and endpoint.endswith(".m3u8"):
+        channel = endpoint[len("aloula/"):-len(".m3u8")]
+        if channel in ALOULA:
+            fallback = next((s["url"] for s in channels if hd_catalog.key(s["name"]) == channel), None)
+            try:
+                source = aloula_source(channel)
+                if source:
+                    playlist = hd_catalog.hd_master(source)
+                    if playlist:
+                        return 200, playlist
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+            if fallback:
+                return 302, {"location": fallback}
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.2.1", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.2.2", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for meta, _ in hd.values()]}
     for prefix, suffix in (("meta/tv/", ".json"), ("stream/tv/", ".json"), ("hd/", ".m3u8")):
@@ -100,6 +138,12 @@ def route(path, token, channels, hd=None, base=""):
                     except (OSError, ValueError):
                         playlist = None
                     return (200, playlist) if playlist else (503, {"error": "HD source unavailable"})
+                if hd_catalog.key(meta["name"]) in ALOULA:
+                    channel = hd_catalog.key(meta["name"])
+                    return 200, {"streams": [
+                        {"name": meta["name"], "title": "Aloula", "url": f"{base}/{token}/aloula/{channel}.m3u8"},
+                        {"name": meta["name"], "title": "Auto HD", "url": f"{base}/{token}/hd/{identifier}.m3u8"},
+                    ]}
                 return 200, {"streams": [{"name": meta["name"], "title": "Auto HD",
                                          "url": f"{base}/{token}/hd/{identifier}.m3u8"}]}
     if endpoint == "catalog/tv/" + CATALOG + ".json":
@@ -107,7 +151,10 @@ def route(path, token, channels, hd=None, base=""):
     if endpoint == "meta/tv/" + ITEM + ".json":
         return 200, {"meta": meta}
     if endpoint == "stream/tv/" + ITEM + ".json":
-        return 200, {"streams": channels}
+        return 200, {"streams": [
+            dict(s, url=f"{base}/{token}/aloula/{hd_catalog.key(s['name'])}.m3u8")
+            if hd_catalog.key(s["name"]) in ALOULA else s for s in channels
+        ]}
     return 404, {"error": "Not found"}
 
 class Handler(BaseHTTPRequestHandler):
@@ -115,6 +162,13 @@ class Handler(BaseHTTPRequestHandler):
         pass
     def do_GET(self):
         status, payload = route(urlsplit(self.path).path, self.server.access_key, self.server.channels, self.server.hd, self.server.base)
+        if status == 302:
+            self.send_response(status)
+            self.send_header("Location", payload["location"])
+            self.send_header("Cache-Control", "private, no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            return
         playlist = isinstance(payload, str)
         raw = payload.encode() if playlist else json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(status)
