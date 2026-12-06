@@ -526,6 +526,36 @@
             "genre": "None"
           }
         ]
+      },
+      {
+        "id": "880832c4-3c69-4c6d-8f13-0692b8172c3a",
+        "title": "TV",
+        "hideTitle": true,
+        "coverImageUrl": "https://n1-live-tv.onrender.com/saudi-live/logos/tv.png",
+        "coverEmoji": null,
+        "focusGifUrl": null,
+        "focusGifEnabled": false,
+        "heroBackdropUrl": null,
+        "heroVideoUrl": null,
+        "titleLogoUrl": null,
+        "tileShape": "LANDSCAPE",
+        "catalogSources": [
+          {
+            "addonId": "com.n1.saudi-live",
+            "type": "tv",
+            "catalogId": "saudi-live",
+            "genre": null
+          }
+        ],
+        "sources": [
+          {
+            "provider": "addon",
+            "addonId": "com.n1.saudi-live",
+            "type": "tv",
+            "catalogId": "saudi-live",
+            "genre": "None"
+          }
+        ]
       }
     ]
   }
