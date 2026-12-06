@@ -4,7 +4,7 @@ import json
 import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, unquote
 
 ADDON_ID = "com.n1.private.live"
 ITEM = "n1private:tv"
@@ -36,10 +36,10 @@ def route(path, token, channels):
     parts = path.split("/", 2)
     if len(parts) != 3 or not token or not hmac.compare_digest(parts[1].encode(), token.encode()):
         return 404, {"error": "Not found"}
-    endpoint = parts[2]
+    endpoint = unquote(parts[2])
     meta = {"id": ITEM, "type": "tv", "name": "Private TV", "posterShape": "landscape"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.0.0", "name": "N1 Private TV", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "Private TV", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.0.1", "name": "N1 Private TV", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "Private TV", "showInHome": False}]}
     if endpoint == "catalog/tv/" + CATALOG + ".json":
         return 200, {"metas": [meta]}
     if endpoint == "meta/tv/" + ITEM + ".json":
