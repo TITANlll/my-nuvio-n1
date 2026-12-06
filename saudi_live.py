@@ -515,6 +515,16 @@ HD_EXPANSION += [
     "turkey"
   ]
 ]
+# Saudi entertainment expansion: publicly listed Rotana-branded CDN feeds.
+# Only publish if the standard clear HD manifest and segment checks succeed.
+HD_EXPANSION += [
+    ["rotana-khalejia", "Rotana Khalejia | روتانا خليجية",
+     "https://rotana.hibridcdn.net/rotananet/khaleejiya_net-7Y83PP5adWixDF93/playlist.m3u8",
+     "https://rotana.net/en?tv=rotana-khaleejiya", "", "arabic"],
+    ["rotana-comedy", "Rotana Comedy | روتانا كوميدي",
+     "https://rotana.hibridcdn.net/rotananet/comedy_net-7Y83PP5adWixDF93/playlist.m3u8",
+     "https://rotana.net/en/live-hd", "", "arabic"],
+]
 HD_REQUIRED = {row[0] for row in HD_EXPANSION}
 EXPANSION += HD_EXPANSION
 GROUPS = {row[0]: row[5] for row in EXPANSION}
@@ -781,7 +791,7 @@ SELECTOR_ORDER = (
     "arabiya hadath arabiya-business arabiya-programs arabiya-english "
     "aljazeera aj-mubasher aljazeera-en asharq alaraby sky-ar cnbc-arabiya "
     "france24-ar dw-ar cgtn-ar trt-arabi "
-    "rotana-cinema-ksa rotana-classic asharq-discovery asharq-documentary "
+    "rotana-khalejia rotana-cinema-ksa rotana-comedy rotana-classic asharq-discovery asharq-documentary "
     "roya jordan-tv amman-tv jordan-drama jordan-comedy jordan-archive "
     "jordan-kitchen jordan-tourism jordan-songs iraqia "
     "atv trt1 trt-haber trt-belgesel trt-spor "
@@ -936,7 +946,7 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     assert len(tv_items) <= 1
     (root / "channels.m3u").write_text("\n".join(playlist) + "\n", encoding="utf-8")
     write_json(root, "manifest.json", {
-        "id": "com.n1.saudi-live", "version": "0.7.2",
+        "id": "com.n1.saudi-live", "version": "0.7.3",
         "name": "N1 Live TV", "description": "Free-to-air channels with build-time HLS and clear DASH checks.",
         "types": ["tv"], "resources": ["catalog", "meta", "stream"],
         "idPrefixes": [PREFIX],
