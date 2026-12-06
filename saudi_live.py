@@ -773,6 +773,45 @@ def preserve_published(results, previous):
     return [(ch, RETAINED_STATE if ch[0] in previous and not passed(state) else state)
             for ch, state in results]
 
+# Presentation only: do not change channel identifiers, URLs or validation.
+SELECTOR_GROUPS = {"saudi": 0, "news": 1, "arabic": 2, "turkey": 3,
+                   "uae": 4, "kuwait": 5, "bahrain": 6, "qatar": 7, "oman": 8}
+SELECTOR_ORDER = (
+    "saudi-tv ekhbariya quran sunnah "
+    "arabiya hadath arabiya-business arabiya-programs arabiya-english "
+    "aljazeera aj-mubasher aljazeera-en asharq alaraby sky-ar cnbc-arabiya "
+    "france24-ar dw-ar cgtn-ar trt-arabi "
+    "rotana-cinema-ksa rotana-classic asharq-discovery asharq-documentary "
+    "roya jordan-tv amman-tv jordan-drama jordan-comedy jordan-archive "
+    "jordan-kitchen jordan-tourism jordan-songs iraqia "
+    "atv trt1 trt-haber trt-belgesel trt-spor "
+    "dubai-tv sama-dubai dubai-one dubai-zaman dubai-sports1 dubai-sports2 "
+    "dubai-racing1 dubai-racing2 sharjah sharjah2 sharqiya-kalba alwousta "
+    "ktv1 ktv2 ktv-arabi ktv-ethraa bahrain-tv bahrain-int bahrain-sport1 bahrain-quran "
+    "qatar-tv1 qatar-tv2 alrayyan alrayyan-old alkass1 alkass2 oman-tv oman-culture"
+).split()
+SELECTOR_RANK = {slug: i for i, slug in enumerate(SELECTOR_ORDER)}
+SELECTOR_NAMES = {"saudi-tv": "Saudi TV", "ekhbariya": "Al Ekhbariya",
+                  "quran": "Quran TV", "sunnah": "Sunnah TV",
+                  "france24-ar": "France 24 Arabic", "dw-ar": "DW Arabic",
+                  "ktv1": "Kuwait TV 1", "ktv2": "Kuwait TV 2",
+                  "ktv-arabi": "Kuwait Al Arabi", "ktv-ethraa": "Kuwait Ethraa",
+                  "bahrain-sport1": "Bahrain Sports 1",
+                  "atv": "ATV Türkiye (Test)"}
+
+def format_selector(entries):
+    """Sort (slug, stream) pairs and number visible entries without gaps."""
+    def key(entry):
+        slug, _ = entry
+        group = "turkey" if slug == "atv" else "news" if slug in {"arabiya", "hadath"} else GROUPS.get(slug, "saudi")
+        return SELECTOR_GROUPS.get(group, 99), SELECTOR_RANK.get(slug, 999), slug
+    result = []
+    for number, (slug, stream) in enumerate(sorted(entries, key=key), 1):
+        name = SELECTOR_NAMES.get(slug, stream["title"].split(" | ", 1)[0])
+        label = f"{number:02d} | {name}"
+        result.append(dict(stream, name=label, title=label))
+    return result
+
 def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     import os
     base_url = os.environ.get("PAGE_URL", "https://titanlll.github.io/my-nuvio-n1").rstrip("/") + "/saudi-live"
@@ -795,7 +834,6 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     retained_count = sum(state == RETAINED_STATE for _, state in results)
     active = []
     channel_streams = []
-    channel_numbers = {ch[0]: i for i, ch in enumerate(CHANNELS, 1)}
     playlist = ["#EXTM3U"]
     status = []
     for channel, state in results:
@@ -815,14 +853,17 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
             status[-1]["artwork"] = "held_" + type(exc).__name__
         active.append(item)
         group = GROUPS.get(slug, "saudi")
-        number = channel_numbers[slug]
         quality = state.rsplit("_", 1)[-1] + "p max" if state.startswith(("playlist_and_segment_reachable_hd_", "dash_segment_reachable_")) else ""
         if quality:
             status[-1]["advertised_hd"] = quality
         format_name = "DASH" if urlparse(url).path.lower().endswith(".mpd") else "HLS"
         status[-1]["format"] = format_name
-        stream_label = f"{number:02d} | {name}" + (f" | {quality}" if quality else "") + (" | DASH" if format_name == "DASH" else "")
-        channel_streams.append({"name": stream_label, "title": stream_label, "description": GROUP_NAMES.get(group, "Saudi Live TV"), "url": url, "behaviorHints": {"notWebReady": True}})
+        description = GROUP_NAMES.get("news" if slug in {"arabiya", "hadath"} else group, "Saudi Live TV")
+        if quality:
+            description += " | " + quality
+        if format_name == "DASH":
+            description += " | DASH"
+        channel_streams.append((slug, {"name": name, "title": name, "description": description, "url": url, "behaviorHints": {"notWebReady": True}}))
         label = GROUP_NAMES.get(group, "Saudi Live TV")
         logo = item.get("poster", "")
         playlist.extend([f'#EXTINF:-1 tvg-id="{slug}" tvg-logo="{logo}" group-title="{label}",{name}', url])
@@ -849,14 +890,14 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
                      "title": "ATV Türkiye | Official YouTube (Test)",
                      "description": "Official live broadcast; native YouTube resolution requires a compatible Nuvio build.",
                      "ytId": "tUjC5Z1X96Q"}
-        write_json(root, "stream/tv/" + tv_id + ".json", {"streams": channel_streams + [atv_trial]})
+        write_json(root, "stream/tv/" + tv_id + ".json", {"streams": format_selector(channel_streams + [("atv", atv_trial)])})
         catalogs = [{"type": "tv", "id": CATALOG, "name": "Live TV"}]
     write_json(root, "catalog/tv/" + CATALOG + ".json", {"metas": tv_items})
     assert len(channel_streams) == len(active)
     assert len(tv_items) <= 1
     (root / "channels.m3u").write_text("\n".join(playlist) + "\n", encoding="utf-8")
     write_json(root, "manifest.json", {
-        "id": "com.n1.saudi-live", "version": "0.7.1",
+        "id": "com.n1.saudi-live", "version": "0.7.2",
         "name": "N1 Live TV", "description": "Free-to-air channels with build-time HLS and clear DASH checks.",
         "types": ["tv"], "resources": ["catalog", "meta", "stream"],
         "idPrefixes": [PREFIX],
