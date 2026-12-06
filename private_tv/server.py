@@ -120,6 +120,15 @@ def route(path, token, channels, hd=None, base=""):
                         return 200, playlist
             except (OSError, ValueError, KeyError, TypeError):
                 pass
+            if channel == "qurantv":
+                try:
+                    # This broadcaster feed serves its 720p rendition over HTTP.
+                    url = "http://m.live.net.sa:1935/live/quran/playlist.m3u8"
+                    with urlopen(url, timeout=4) as response:
+                        if response.geturl() == url and b"RESOLUTION=1280x720" in response.read(65536):
+                            return 302, {"location": url}
+                except OSError:
+                    pass
             if fallback:
                 return 302, {"location": fallback}
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
