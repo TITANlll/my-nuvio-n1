@@ -3,7 +3,7 @@ import hmac
 import json
 import os
 import re
-from private_tv.saudi_hd import expand
+from private_tv.saudi_hd import CANDIDATES, expand
 from private_tv import hd_catalog
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -213,7 +213,19 @@ if __name__ == "__main__":
         raise SystemExit("Private TV configuration or existing selector unavailable; refusing startup") from None
     http = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler)
     http.access_key = key
-    http.channels = channels
+    http.channels = list(channels)
+    if key:
+        requested = {"rotanakhalijia", "rotanacinemaksa", "rotanadrama", "rotanacomedy"}
+        existing = {hd_catalog.key(channel["name"]) for channel in channels}
+        existing_urls = {channel["url"] for channel in channels}
+        for name, url in CANDIDATES:
+            slug = hd_catalog.key(name)
+            if slug in requested and slug not in existing and url not in existing_urls:
+                label = "Rotana Khalijia" if slug == "rotanakhalijia" else name
+                http.channels.append({"name": label, "title": label, "url": url,
+                                      "behaviorHints": {"notWebReady": True}})
+                existing.add(slug)
+                existing_urls.add(url)
     http.base = os.environ.get("RENDER_EXTERNAL_URL", "https://n1-private-live-v2.onrender.com").rstrip("/")
     http.hd = {}
     def load_hd_catalog():
