@@ -288,6 +288,49 @@ def build_sports(checker=hd_catalog.hd_master):
 # MBC is a view of the existing verified Saudi HD entries, with stable IDs.
 MBC_CATALOG = "mbc-hd"
 
+# Presentation only: keep every stream object and playback URL intact.
+SELECTOR_GROUPS = (
+    ("sauditv", "sbc", "qurantv", "sunnahtv", "alekhbariya", "thikrayat", "saudinow", "althaqafiya", "iqraa"),
+    ("mbc1", "mbc2", "mbc3", "mbc4", "mbc5", "mbcaction", "mbcmax", "mbcdrama", "mbcplusdrama", "mbcbollywood", "mbcmasr", "mbcmasr2", "mbcmasrdrama", "mbciraq", "mbcpersia", "wanasah"),
+    ("rotanakhalijia", "rotanacinemaksa", "rotanadrama", "rotanacomedy", "rotanaclassic", "rotanacinemaegypt", "rotanaaflamplus", "rotanaplus", "rotanamusic", "rotanaclip", "rotanakids", "lbc", "alresalah"),
+    ("alarabiya", "alhadath", "asharqnews", "aljazeera", "aljazeeraarabic", "aljazeeramubasher", "alaraby", "skynewsarabia", "alarabiyaenglish", "medi1arabic", "france24arabic", "dwarabic", "cgtnarabic", "aljazeeraenglish", "dwenglish", "france24english", "bbcnews", "cnn", "skynews", "nbcnewsnow", "nhkworldjapan"),
+    ("asharqbloomberg", "alarabiyabusiness", "cnbcarabia", "bloombergtvplus", "bloombergoriginals", "yahoofinance", "cnbc"),
+    ("asharqdiscovery", "asharqdocumentary", "cgtndocumentary", "tv5mondechefs"),
+    ("dubaitv", "samadubai", "dubaione", "dubaizaman", "abudhabitv", "abudhabi", "aloula", "emarat", "sharjahtv", "sharjah2", "alwoustatv", "alsharqiyafromkalba", "ajmantv", "fujairahtv"),
+    ("kuwaittv1", "kuwaittv2", "kuwaitalarabi", "kuwaitethraa", "bahraintv", "bahraininternational", "bahrainquran", "qatartv", "qatartv1", "qatartv2", "alrayyan", "omantv", "omanculture"),
+    ("roya", "jordantv", "ammantv", "jordandrama", "jordancomedy", "jordanarchive", "jordankitchen", "jordantourism", "jordansongs", "iraqia", "mtvlebanon"),
+    ("ksasports1", "ksasports2", "ksasports3", "thmanyah1", "thmanyah2", "thmanyah3", "sscnews", "24sports", "alkass1", "alkass2", "alkass3", "alkass4", "dubaisports1", "dubaisports2", "dubairacing1", "dubairacing2", "bahrainsports1"),
+    ("gullifrench", "clanspanish"),
+)
+SELECTOR_RANK = {name: (group, order) for group, names in enumerate(SELECTOR_GROUPS) for order, name in enumerate(names)}
+def selector_order(streams):
+    def rank(stream):
+        name = stream["name"]
+        key = hd_catalog.key(name)
+        # Keep backup sources directly beside their primary channel.
+        if key.startswith("sauditvglobecast"):
+            return (0, 0, 1)
+        if key == "qurantv" and "(HD)" in name:
+            return (0, 2, 0)
+        if key == "qurantv":
+            return (0, 2, 1)
+        if key in SELECTOR_RANK:
+            return (*SELECTOR_RANK[key], 0)
+        if key.startswith(("mbc", "rotana")):
+            return (1 if key.startswith("mbc") else 2, 999, 0)
+        if key.startswith(("bloomberg", "cnbc")):
+            return (4, 999, 0)
+        if key.startswith(("dubai", "abudhabi", "sharjah", "ajman")) and not any(word in key for word in ("sport", "racing")):
+            return (6, 999, 0)
+        if key.startswith(("kuwait", "bahrain", "qatar", "oman", "alrayyan")) and "sport" not in key:
+            return (7, 999, 0)
+        if key.startswith(("jordan", "roya", "iraq")):
+            return (8, 999, 0)
+        if any(word in key for word in ("sport", "racing", "alkass", "thmanyah")):
+            return (9, 999, 0)
+        return (len(SELECTOR_GROUPS), 0, 0)
+    return sorted(streams, key=rank)
+
 def route(path, token, channels, hd=None, base=""):
     hd = hd or {}
     if path == "/health":
@@ -319,7 +362,7 @@ def route(path, token, channels, hd=None, base=""):
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
             "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.9", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.4.10", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + MBC_CATALOG + ".json":
@@ -429,7 +472,7 @@ def route(path, token, channels, hd=None, base=""):
                             "description": ("Kids | Languages | HD" if identifier.startswith(KIDS_PREFIX) else "Sports | HD" if identifier.startswith(SPORTS_PREFIX) else "International | HD" if identifier.startswith(INTERNATIONAL_PREFIX) else "Business & Economy | HD"), "behaviorHints": {"notWebReady": True}})
             seen_names.add(hd_catalog.key(entry["name"]))
             seen_urls.add(source)
-        return 200, {"streams": streams}
+        return 200, {"streams": selector_order(streams)}
     return 404, {"error": "Not found"}
 
 class Handler(BaseHTTPRequestHandler):
