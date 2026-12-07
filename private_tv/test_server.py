@@ -100,3 +100,26 @@ hd.m3u8
         self.assertEqual(read("meta/tv/" + slug + ".json")[1]["meta"], catalog["metas"][0])
         self.assertEqual(read("stream/tv/" + slug + ".json")[1]["streams"][0]["url"],
                          base + "/" + token + "/hd/" + slug + ".m3u8")
+
+    def test_economy_catalog_isolated_and_deduplicated(self):
+        from private_tv.server import build_economy, ECONOMY_CATALOG, ECONOMY_PREFIX, ECONOMY_SOURCES
+        source = ECONOMY_SOURCES[0][1]
+        economy = build_economy(lambda url: "verified" if url == source else None)
+        self.assertEqual(len(economy), 1)
+        identifier = next(iter(economy))
+        self.assertTrue(identifier.startswith(ECONOMY_PREFIX))
+        key = "x" * 40
+        base = "https://example.org"
+        original = {"name": "Existing", "title": "Existing", "url": "https://example.org/live.m3u8"}
+        def read(endpoint, channels=None):
+            return route("/" + key + "/" + endpoint, key, [original] if channels is None else channels, economy, base)
+        self.assertEqual(read("catalog/tv/saudi-arabia-hd.json")[1]["metas"], [])
+        self.assertEqual(read("catalog/tv/" + ECONOMY_CATALOG + ".json")[1]["metas"][0]["id"], identifier)
+        self.assertEqual(read("meta/tv/" + identifier + ".json")[1]["meta"]["name"], "CNBC Arabia")
+        self.assertEqual(read("stream/tv/" + identifier + ".json")[1]["streams"][0]["url"],
+                         base + "/" + key + "/hd/" + identifier + ".m3u8")
+        streams = read("stream/tv/n1private:tv.json")[1]["streams"]
+        self.assertEqual(streams[0], original)
+        self.assertEqual(len(streams), 2)
+        self.assertEqual(len(read("stream/tv/n1private:tv.json", [{"name": "CNBC Arabia", "url": source}])[1]["streams"]), 1)
+        self.assertEqual(route("/wrong/catalog/tv/" + ECONOMY_CATALOG + ".json", key, [], economy)[0], 404)
