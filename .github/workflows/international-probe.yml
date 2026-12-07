@@ -1,0 +1,59 @@
+name: Isolated TV-P international stream checks
+on:
+  push:
+    branches: [tvp-international-probe-20261207]
+    paths: ['.github/workflows/international-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+      - name: Probe public feeds, audio and decoded HD
+        run: |
+          python - <<'PY'
+          import concurrent.futures, json, re, shutil, subprocess, time
+          from private_tv.hd_catalog import hd_master
+          CANDIDATES = [["GB News","https://hlspackager.akamaized.net/live/DB/GB_NEWS/HLS/GB_NEWS.m3u8"],["GB News alternate","https://live-gbnews.simplestreamcdn.com/live5/gbnews/bitrate1.isml/manifest.m3u8"],["TalkTV","https://488f4ce4.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/TEctZ2JfVGFsa19ITFM/playlist.m3u8"],["ABC News Live","https://abcnews-streams.akamaized.net/hls/live/2023560/abcnewshudson1/master.m3u8"],["CBS News 24/7","https://cbsn-us.cbsnstream.cbsnews.com/out/v1/55a8648e8f134e82a470f83d562deeca/master.m3u8"],["LiveNOW from FOX","https://aka-live1050.delivery.roku.com/eaf7d889-16e0-4c14-a299-a2932df9f467/t2-origin/out/v1/live.m3u8"],["Bloomberg US","https://bloomberg.com/media-manifest/streams/us.m3u8"],["Bloomberg Europe","https://bloomberg.com/media-manifest/streams/eu.m3u8"],["Bloomberg TV+","https://66e4bbba.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/TEctZ2JfQmxvb21iZXJnVFZQbHVzX0hMUw/playlist.m3u8"],["Bloomberg Originals","https://86fdc85a.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/TEctZ2JfQmxvb21iZXJnT3JpZ2luYWxzX0hMUw/playlist.m3u8"],["Cheddar News","https://hls.livecdn.io/cheddar.com/cheddar/playlist.m3u8"],["Euronews English","https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8"],["France 24 English","https://live.france24.com/hls/live/2037218/F24_EN_HI_HLS/master_5000.m3u8"],["Das Erste","https://daserste-live.ard-mcdn.de/daserste/live/hls/int/master.m3u8"],["Canal 24 Horas","https://rtvelivestream.rtve.es/rtvesec/24h/24h_main_dvr.m3u8"],["Rai News 24","https://rainews1-live.akamaized.net/hls/live/598326/rainews1/rainews1/playlist.m3u8"],["Sky News Weather","https://distro001-gb-hls1-prd.delivery.skycdp.com/easel_cdn/ngrp:weather_loop.stream_all/playlist.m3u8"]]
+          def test(row):
+              name, url = row
+              start = time.monotonic()
+              result = {"name": name, "status": "FAIL"}
+              try:
+                  gate = bool(hd_master(url))
+              except Exception as exc:
+                  gate = False
+              result["existing_hd_gate"] = gate
+              try:
+                  p = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "info",
+                      "-rw_timeout", "6000000", "-i", url, "-t", "8", "-f", "null", "-",
+                      "-progress", "pipe:1", "-nostats"], capture_output=True, text=True, timeout=30)
+                  output = p.stderr.rsplit("Output #0", 1)[-1] if "Output #0" in p.stderr else ""
+                  sizes = re.findall(r"Video:.*?\b(\d{3,4})x(\d{3,4})\b", output)
+                  resolution = max(((int(w), int(h)) for w,h in sizes), default=(0,0), key=lambda s:s[1])
+                  durations = re.findall(r"out_time_us=(\d+)", p.stdout)
+                  seconds = max(map(int,durations), default=0)/1000000
+                  audio = bool(re.search(r"Stream #.*Audio:", output))
+                  result.update(width=resolution[0],height=resolution[1],audio=audio,decoded_seconds=round(seconds,2))
+                  if p.returncode == 0 and resolution[0]>=1280 and resolution[1]>=720 and audio and seconds>=7:
+                      result["status"] = "PASS" if gate else "DECODE_PASS_GATE_FAIL"
+                  elif not output:
+                      result["reason"] = "HTTP 403" if "403 Forbidden" in p.stderr else "HTTP 404" if "404 Not Found" in p.stderr else "Unable to open or decode"
+                  else:
+                      result["reason"] = "HD/audio/duration check failed"
+              except subprocess.TimeoutExpired:
+                  result["reason"]="Decode timeout"
+              except Exception as exc:
+                  result["reason"]=type(exc).__name__
+              result["elapsed_seconds"]=round(time.monotonic()-start,1)
+              return result
+          assert shutil.which("ffmpeg"), "ffmpeg unavailable"
+          with concurrent.futures.ThreadPoolExecutor(max_workers=9) as pool:
+              for item in pool.map(test,CANDIDATES):
+                  print("PROBE_RESULT "+json.dumps(item), flush=True)
+          
+          PY
