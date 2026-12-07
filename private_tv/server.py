@@ -2,7 +2,6 @@
 import hmac
 import json
 import os
-import time
 import re
 from private_tv.saudi_hd import expand
 from private_tv import hd_catalog
@@ -74,6 +73,8 @@ def merge_existing(private_channels, published):
         result.append({"name": name, "title": name, "url": url,
                        "description": description, "behaviorHints": {"notWebReady": True}})
     return result
+
+SAUDI_TV_HD = "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-saudi-tv/2ad66056b51fd8c1b624854623112e43/index.m3u8"
 
 ALOULA = {
     "sauditv": ("saudia", "السعودية"),
@@ -163,14 +164,8 @@ def route(path, token, channels, hd=None, base=""):
     if endpoint == "meta/tv/" + ITEM + ".json":
         return 200, {"meta": meta}
     if endpoint == "stream/tv/" + ITEM + ".json":
-        test_url = os.environ.get("N1_SAUDI_TV_TEST_URL", "")
-        expires = re.search(r"/hdntl=exp=(\d{10})~", test_url)
-        if (test_url.startswith("https://live.kwikmotion.com/ksa1live/ksa1.smil/")
-                and expires and int(expires[1]) > time.time()
-                and any(hd_catalog.key(s["name"]) == "sauditv" for s in channels)):
-            channels = [*channels, {"name": "Saudi TV (Test)", "title": "Saudi TV (Test)",
-                                    "url": test_url, "behaviorHints": {"notWebReady": True}}]
         return 200, {"streams": [
+            dict(s, url=SAUDI_TV_HD) if hd_catalog.key(s["name"]) == "sauditv" else
             dict(s, url=f"{base}/{token}/aloula/{hd_catalog.key(s['name'])}.m3u8")
             if hd_catalog.key(s["name"]) in ALOULA else s for s in channels
         ]}
