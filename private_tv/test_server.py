@@ -125,9 +125,9 @@ hd.m3u8
         self.assertEqual(route("/" + key + "/stream/tv/" + yahoo_id + ".json", key, [], yahoo, base)[1]["streams"][0]["url"],
                          base + "/" + key + "/hd/" + yahoo_id + ".m3u8")
         streams = read("stream/tv/n1private:tv.json")[1]["streams"]
-        self.assertEqual(streams[0], original)
+        self.assertEqual(streams[1], original)
         self.assertEqual(len(streams), 2)
-        self.assertEqual(streams[1]["url"], source)
+        self.assertEqual(streams[0]["url"], source)
         self.assertEqual(len(read("stream/tv/n1private:tv.json", [{"name": "CNBC Arabia", "url": source}])[1]["streams"]), 1)
         self.assertEqual(route("/wrong/catalog/tv/" + ECONOMY_CATALOG + ".json", key, [], economy)[0], 404)
 
@@ -224,7 +224,7 @@ hd.m3u8
         self.assertEqual(read("catalog/tv/" + INTERNATIONAL_CATALOG + ".json")[1]["metas"][0]["name"], "Bloomberg Originals")
         self.assertEqual(read("stream/tv/" + identifier + ".json")[1]["streams"][0]["url"], source)
         self.assertEqual(read("catalog/tv/saudi-arabia-hd.json")[1]["metas"], [])
-        self.assertEqual(read("stream/tv/n1private:tv.json")[1]["streams"][0], original)
+        self.assertEqual(read("stream/tv/n1private:tv.json")[1]["streams"][1], original)
         self.assertEqual(len(read("stream/tv/n1private:tv.json")[1]["streams"]), 2)
         self.assertEqual(len(read("stream/tv/n1private:tv.json", [{"name": "Bloomberg Originals", "url": source}])[1]["streams"]), 1)
         self.assertEqual(route("/wrong/catalog/tv/" + INTERNATIONAL_CATALOG + ".json", key, [], entries)[0], 404)
@@ -302,6 +302,21 @@ hd.m3u8
         self.assertEqual(route(path + "stream/tv/" + identifier + ".json", key, [], entries, base)[1]["streams"][0]["url"], source)
         good = {"name": "Existing", "url": "https://example.org/old.m3u8"}
         streams = route(path + "stream/tv/n1private:tv.json", key, [good], entries, base)[1]["streams"]
-        self.assertEqual(streams[0], good)
-        self.assertEqual(streams[1]["url"], source)
+        self.assertEqual(streams[1], good)
+        self.assertEqual(streams[0]["url"], source)
         self.assertEqual(build_kids(lambda url: False), {})
+
+    def test_selector_group_order_preserves_urls_and_backup(self):
+        from private_tv.server import selector_order
+        names = ["Clan (Spanish)", "Unknown", "CNBC Arabia", "MBC Drama",
+                 "Al Jazeera English", "Quran TV", "Saudi TV (Globecast 360p)",
+                 "Saudi TV", "Gulli (French)", "Quran TV (HD)", "Al Kass 1",
+                 "Sharjah TV", "Roya", "Bahrain TV", "Asharq Discovery"]
+        streams = [{"name": name, "url": "https://example.org/" + str(i)} for i, name in enumerate(names)]
+        ordered = selector_order(streams)
+        self.assertEqual([s["name"] for s in ordered], [
+            "Saudi TV", "Saudi TV (Globecast 360p)", "Quran TV (HD)", "Quran TV",
+            "MBC Drama", "Al Jazeera English", "CNBC Arabia", "Asharq Discovery",
+            "Sharjah TV", "Bahrain TV", "Roya", "Al Kass 1", "Gulli (French)",
+            "Clan (Spanish)", "Unknown"])
+        self.assertCountEqual([s["url"] for s in ordered], [s["url"] for s in streams])
