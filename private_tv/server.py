@@ -234,24 +234,36 @@ INTERNATIONAL_SOURCES = (
     ("NHK World Japan", "https://masterpl.hls.nhkworld.jp/hls/w/live/smarttv.m3u8"),
     ("NHK World Japan", "https://media-osa.hls.nhkworld.jp/hls/w/live/master.m3u8"),
 )
-def build_international(checker=hd_catalog.hd_master):
+SPORTS_CATALOG = "sports-hd"
+SPORTS_PREFIX = "n1sports:"
+SPORTS_SOURCES = (
+    ("Al Kass 1", "https://liveeu-gcp.alkassdigital.net/alkass1-p/main.m3u8"),
+    ("Al Kass 2", "https://liveeu-gcp.alkassdigital.net/alkass2-p/main.m3u8"),
+    ("Al Kass 3", "https://liveeu-gcp.alkassdigital.net/alkass3-p/main.m3u8"),
+    ("Al Kass 4", "https://liveeu-gcp.alkassdigital.net/alkass4-p/main.m3u8"),
+)
+def build_international(checker=hd_catalog.hd_master, lineup=INTERNATIONAL_SOURCES,
+                        prefix=INTERNATIONAL_PREFIX, genre="International"):
     from concurrent.futures import ThreadPoolExecutor
     sources = {}
-    for name, url in INTERNATIONAL_SOURCES:
+    for name, url in lineup:
         sources.setdefault(name, []).append(url)
     def check(entry):
         name, urls = entry
         for url in urls:
             try:
                 if checker(url):
-                    identifier = INTERNATIONAL_PREFIX + hd_catalog.key(name)
+                    identifier = prefix + hd_catalog.key(name)
                     return identifier, ({"id": identifier, "type": "tv", "name": name,
-                                         "genres": ["International"], "posterShape": "landscape"}, url)
+                                         "genres": [genre], "posterShape": "landscape"}, url)
             except (OSError, ValueError):
                 continue
         return None
     with ThreadPoolExecutor(max_workers=8) as pool:
         return dict(row for row in pool.map(check, sources.items()) if row)
+
+def build_sports(checker=hd_catalog.hd_master):
+    return build_international(checker, SPORTS_SOURCES, SPORTS_PREFIX, "Sports")
 
 # MBC is a view of the existing verified Saudi HD entries, with stable IDs.
 MBC_CATALOG = "mbc-hd"
@@ -289,7 +301,7 @@ def route(path, token, channels, hd=None, base=""):
                 return 302, {"location": fallback}
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.4", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.4.5", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + MBC_CATALOG + ".json":
@@ -304,6 +316,8 @@ def route(path, token, channels, hd=None, base=""):
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(UAE_PREFIX)]}
     if endpoint == "catalog/tv/" + INTERNATIONAL_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(INTERNATIONAL_PREFIX)]}
+    if endpoint == "catalog/tv/" + SPORTS_CATALOG + ".json":
+        return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(SPORTS_PREFIX)]}
     for prefix, suffix in (("meta/tv/", ".json"), ("stream/tv/", ".json"), ("hd/", ".m3u8")):
         if endpoint.startswith(prefix) and endpoint.endswith(suffix):
             identifier = endpoint[len(prefix):-len(suffix)]
@@ -328,7 +342,7 @@ def route(path, token, channels, hd=None, base=""):
                     except (OSError, ValueError):
                         playlist = None
                     return (200, playlist) if playlist else (503, {"error": "HD source unavailable"})
-                if identifier.startswith(INTERNATIONAL_PREFIX):
+                if identifier.startswith((INTERNATIONAL_PREFIX, SPORTS_PREFIX)):
                     return 200, {"streams": [{"name": meta["name"], "title": "Original broadcaster • Auto",
                                               "url": source, "behaviorHints": {"notWebReady": True}}]}
                 if identifier.startswith(ECONOMY_PREFIX) and hd_catalog.key(meta["name"]) in ECONOMY_DIRECT_FIRST:
@@ -367,11 +381,11 @@ def route(path, token, channels, hd=None, base=""):
         seen_names = {hd_catalog.key(s["name"]) for s in streams}
         seen_urls = {s.get("url") for s in streams}
         for identifier, (entry, source) in hd.items():
-            if not identifier.startswith((ECONOMY_PREFIX, INTERNATIONAL_PREFIX)) or hd_catalog.key(entry["name"]) in seen_names or source in seen_urls:
+            if not identifier.startswith((ECONOMY_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX)) or hd_catalog.key(entry["name"]) in seen_names or source in seen_urls:
                 continue
-            playback = source if identifier.startswith(INTERNATIONAL_PREFIX) or hd_catalog.key(entry["name"]) in ECONOMY_DIRECT_FIRST else f"{base}/{token}/hd/{identifier}.m3u8"
+            playback = source if identifier.startswith((INTERNATIONAL_PREFIX, SPORTS_PREFIX)) or hd_catalog.key(entry["name"]) in ECONOMY_DIRECT_FIRST else f"{base}/{token}/hd/{identifier}.m3u8"
             streams.append({"name": entry["name"], "title": entry["name"], "url": playback,
-                            "description": ("International | HD" if identifier.startswith(INTERNATIONAL_PREFIX) else "Business & Economy | HD"), "behaviorHints": {"notWebReady": True}})
+                            "description": ("Sports | HD" if identifier.startswith(SPORTS_PREFIX) else "International | HD" if identifier.startswith(INTERNATIONAL_PREFIX) else "Business & Economy | HD"), "behaviorHints": {"notWebReady": True}})
             seen_names.add(hd_catalog.key(entry["name"]))
             seen_urls.add(source)
         return 200, {"streams": streams}
@@ -464,6 +478,12 @@ if __name__ == "__main__":
                 load_catalogs()
             finally:
                 load_international()
+                try:
+                    sports = build_sports()
+                    http.hd = {**http.hd, **sports}
+                    print("Sports HD catalog:", ", ".join(m["name"] for m, _ in sports.values()), flush=True)
+                except (OSError, ValueError, TypeError):
+                    print("Sports catalog unavailable; existing catalogs unchanged", flush=True)
         Thread(target=load_all_catalogs, daemon=True).start()
     print(f"TV-P service listening; {len(http.channels)} configured direct channels; no credentials or URLs logged", flush=True)
     http.serve_forever()
