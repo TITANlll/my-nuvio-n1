@@ -285,3 +285,23 @@ hd.m3u8
         self.assertEqual(len(streams), 2)
         self.assertEqual(streams[0]["url"], "https://example.org/hd.m3u8")
         self.assertEqual(streams[1], payload["streams"][0])
+
+    def test_kids_language_catalog_only_verified_streams(self):
+        from private_tv.server import build_kids, KIDS_SOURCES, KIDS_PREFIX, KIDS_CATALOG
+        key = "x" * 40
+        base = "https://example.org"
+        path = "/" + key + "/"
+        source = dict(KIDS_SOURCES)["Gulli (French)"]
+        entries = build_kids(lambda url: url == source)
+        self.assertEqual(len(entries), 1)
+        identifier = next(iter(entries))
+        self.assertTrue(identifier.startswith(KIDS_PREFIX))
+        status, catalog = route(path + "catalog/tv/" + KIDS_CATALOG + ".json", key, [], entries, base)
+        self.assertEqual(status, 200)
+        self.assertEqual([m["name"] for m in catalog["metas"]], ["Gulli (French)"])
+        self.assertEqual(route(path + "stream/tv/" + identifier + ".json", key, [], entries, base)[1]["streams"][0]["url"], source)
+        good = {"name": "Existing", "url": "https://example.org/old.m3u8"}
+        streams = route(path + "stream/tv/n1private:tv.json", key, [good], entries, base)[1]["streams"]
+        self.assertEqual(streams[0], good)
+        self.assertEqual(streams[1]["url"], source)
+        self.assertEqual(build_kids(lambda url: False), {})
