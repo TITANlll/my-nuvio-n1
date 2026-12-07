@@ -166,7 +166,8 @@ def route(path, token, channels, hd=None, base=""):
         test_url = os.environ.get("N1_SAUDI_TV_TEST_URL", "")
         expires = re.search(r"/hdntl=exp=(\d{10})~", test_url)
         if (test_url.startswith("https://live.kwikmotion.com/ksa1live/ksa1.smil/")
-                and expires and int(expires[1]) > time.time()):
+                and expires and int(expires[1]) > time.time()
+                and any(hd_catalog.key(s["name"]) == "sauditv" for s in channels)):
             channels = [*channels, {"name": "Saudi TV (Test)", "title": "Saudi TV (Test)",
                                     "url": test_url, "behaviorHints": {"notWebReady": True}}]
         return 200, {"streams": [
