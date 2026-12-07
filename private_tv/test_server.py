@@ -268,3 +268,13 @@ hd.m3u8
         identifier = hd_catalog.PREFIX + "rotanakhalijia"
         hd = {identifier: ({"id": identifier, "name": "Rotana Khalijia", "type": "tv"}, "https://example.org/verified.m3u8")}
         self.assertEqual(route("/" + key + "/stream/tv/n1private:tv.json", key, [broken, good], hd)[1]["streams"][0]["url"], "https://example.org/verified.m3u8")
+
+    def test_quran_hd_alternative_preserves_existing_route(self):
+        key = "x" * 40
+        base = "https://example.org"
+        channels = [{"name": "Quran TV", "title": "Quran TV", "url": "https://example.org/quran.m3u8"}]
+        status, payload = route("/" + key + "/stream/tv/n1private:tv.json", key, channels, base=base)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["streams"][0]["url"], "http://m.live.net.sa:1935/live/quran/gmswf.m3u8")
+        self.assertEqual(payload["streams"][1]["url"], base + "/" + key + "/aloula/qurantv.m3u8")
+        self.assertEqual(len(payload["streams"]), 2)
