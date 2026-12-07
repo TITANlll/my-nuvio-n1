@@ -106,7 +106,7 @@ def aloula_source(channel):
 # Only clear, reachable HD video with declared audio is admitted.
 ECONOMY_CATALOG = "business-economy"
 ECONOMY_PREFIX = "n1economy:"
-ECONOMY_DIRECT_FIRST = {"cnbcarabia", "alarabiyabusiness"}
+ECONOMY_DIRECT_FIRST = {"cnbcarabia", "alarabiyabusiness", "asharqbloomberg"}
 ECONOMY_SOURCES = (
     ("CNBC Arabia", "https://cnbc-live.akamaized.net/cnbc/master.m3u8"),
     ("Al Arabiya Business", "https://live.alarabiya.net/alarabiapublish/aswaaq.smil/playlist.m3u8"),
@@ -114,6 +114,7 @@ ECONOMY_SOURCES = (
     ("Bloomberg US", "https://bloomberg.com/media-manifest/streams/us.m3u8"),
     ("Bloomberg Europe", "https://bloomberg.com/media-manifest/streams/eu.m3u8"),
     ("Bloomberg Asia", "https://bloomberg.com/media-manifest/streams/asia.m3u8"),
+    ("Asharq Bloomberg", "https://svs.itworkscdn.net/bloomberarlive/bloomberg.smil/playlist_dvr.m3u8"),
     ("Yahoo Finance", "https://d1ewctnvcwvvvu.cloudfront.net/playlist.m3u8"),
 )
 def build_economy(checker=hd_catalog.hd_master):
@@ -255,7 +256,7 @@ def route(path, token, channels, hd=None, base=""):
                 return 302, {"location": fallback}
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.2", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.4.3", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + MBC_CATALOG + ".json":
