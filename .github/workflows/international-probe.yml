@@ -7,12 +7,18 @@ permissions:
   contents: read
 jobs:
   probe:
-    runs-on: ubuntu-latest
-    timeout-minutes: 6
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Check ffmpeg
-        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+        run: |
+          if ! command -v ffmpeg; then
+            python -m pip install --disable-pip-version-check imageio-ffmpeg==0.6.0
+            mkdir -p "$RUNNER_TEMP/ffmpeg-bin"
+            ln -s "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg-bin/ffmpeg"
+            echo "$RUNNER_TEMP/ffmpeg-bin" >> "$GITHUB_PATH"
+          fi
       - name: Probe public feeds, audio and decoded HD
         run: |
           python - <<'PY'
