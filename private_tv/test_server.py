@@ -206,3 +206,25 @@ hd.m3u8
         self.assertEqual(status, 200)
         self.assertEqual(data["streams"][0]["url"], source)
         self.assertEqual(data["streams"][1]["url"], base + "/" + token + "/hd/" + identifier + ".m3u8")
+
+    def test_international_catalog_validates_and_deduplicates(self):
+        from private_tv.server import build_international, INTERNATIONAL_CATALOG, INTERNATIONAL_SOURCES, INTERNATIONAL_PREFIX
+        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 8)
+        self.assertFalse(any("TRT" in name for name, _ in INTERNATIONAL_SOURCES))
+        self.assertEqual(build_international(lambda url: None), {})
+        source = dict(INTERNATIONAL_SOURCES)["Bloomberg Originals"]
+        entries = build_international(lambda url: url == source)
+        identifier = next(iter(entries))
+        self.assertTrue(identifier.startswith(INTERNATIONAL_PREFIX))
+        key = "x" * 40
+        base = "https://example.org"
+        original = {"name": "Existing", "title": "Existing", "url": "https://example.org/live.m3u8"}
+        def read(endpoint, channels=None):
+            return route("/" + key + "/" + endpoint, key, [original] if channels is None else channels, entries, base)
+        self.assertEqual(read("catalog/tv/" + INTERNATIONAL_CATALOG + ".json")[1]["metas"][0]["name"], "Bloomberg Originals")
+        self.assertEqual(read("stream/tv/" + identifier + ".json")[1]["streams"][0]["url"], source)
+        self.assertEqual(read("catalog/tv/saudi-arabia-hd.json")[1]["metas"], [])
+        self.assertEqual(read("stream/tv/n1private:tv.json")[1]["streams"][0], original)
+        self.assertEqual(len(read("stream/tv/n1private:tv.json")[1]["streams"]), 2)
+        self.assertEqual(len(read("stream/tv/n1private:tv.json", [{"name": "Bloomberg Originals", "url": source}])[1]["streams"]), 1)
+        self.assertEqual(route("/wrong/catalog/tv/" + INTERNATIONAL_CATALOG + ".json", key, [], entries)[0], 404)
