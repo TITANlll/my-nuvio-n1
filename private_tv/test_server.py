@@ -193,3 +193,16 @@ hd.m3u8
         self.assertEqual(read("stream/tv/" + mbc_id + ".json")[1]["streams"][0]["url"],
                          base + "/" + key + "/hd/" + mbc_id + ".m3u8")
         self.assertEqual(route("/wrong/catalog/tv/" + MBC_CATALOG + ".json", key, [], hd)[0], 404)
+
+    def test_asharq_bloomberg_direct_and_hd_backup(self):
+        from private_tv.server import ECONOMY_SOURCES, build_economy
+        source = dict(ECONOMY_SOURCES)["Asharq Bloomberg"]
+        entries = build_economy(lambda url: url == source)
+        identifier = "n1economy:asharqbloomberg"
+        self.assertIn(identifier, entries)
+        token = "x" * 40
+        base = "https://example.org"
+        status, data = route("/" + token + "/stream/tv/" + identifier + ".json", token, [], entries, base)
+        self.assertEqual(status, 200)
+        self.assertEqual(data["streams"][0]["url"], source)
+        self.assertEqual(data["streams"][1]["url"], base + "/" + token + "/hd/" + identifier + ".m3u8")
