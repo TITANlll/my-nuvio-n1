@@ -740,14 +740,19 @@ def logo_card(slug, root, base_url):
     return base_url.rstrip("/") + "/logos/" + slug + ".png"
 
 def tv_poster(root, base_url):
+    """Landscape artwork for existing Nuvio collection cover URL."""
     from PIL import Image, ImageDraw, ImageFont
-    image = Image.new("RGB", (480, 720), "#111827")
+    image = Image.new("RGB", (1920, 1080), "#101010")
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((98, 170, 382, 392), radius=30, outline="#e5e7eb", width=10)
-    draw.line((180, 430, 300, 430), fill="#e5e7eb", width=8)
-    draw.line((240, 392, 240, 430), fill="#e5e7eb", width=8)
-    draw.text((240, 278), "TV", font=ImageFont.load_default(size=100), fill="#ffffff", anchor="mm")
-    draw.text((240, 526), "N1 LIVE", font=ImageFont.load_default(size=36), fill="#d1d5db", anchor="mm")
+    font = ImageFont.load_default(size=216)
+    text = "LIVE TV"
+    bounds = draw.textbbox((0, 0), text, font=font)
+    width, height = bounds[2] - bounds[0], bounds[3] - bounds[1]
+    diameter, gap = 96, 72
+    left = (1920 - diameter - gap - width) // 2
+    draw.ellipse((left, 540 - diameter // 2, left + diameter, 540 + diameter // 2), fill="#ff3030")
+    draw.text((left + diameter + gap - bounds[0], 540 - height // 2 - bounds[1]), text,
+              font=font, fill="#ffffff", stroke_width=3, stroke_fill="#ffffff")
     target = root / "logos" / "tv.png"
     target.parent.mkdir(parents=True, exist_ok=True)
     image.save(target, optimize=True)
@@ -928,7 +933,7 @@ def build(root=Path("site/saudi-live"), checker=check, artwork=None):
     if channel_streams:
         poster = tv_poster(root, base_url)
         tv_item = {"id": tv_id, "type": "tv", "name": "TV",
-                   "poster": poster, "posterShape": "poster",
+                   "poster": poster, "posterShape": "landscape",
                    "description": "Live channels. Open the player source selector to switch channels."}
         tv_items.append(tv_item)
         write_json(root, "meta/tv/" + tv_id + ".json", {"meta": tv_item})
