@@ -200,7 +200,16 @@ if __name__ == "__main__":
     except Exception:
         raise SystemExit("Private TV configuration or existing selector unavailable; refusing startup") from None
     http = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler)
-    http.access_key, http.channels = key, channels
+    http.access_key = key
+    http.channels = list(channels)
+    existing_names = {hd_catalog.key(stream["name"]) for stream in channels}
+    for name, path in (("KSA Sports 1", "a03o"), ("KSA Sports 2", "a03p")):
+        if key and hd_catalog.key(name) not in existing_names:
+            http.channels.append({
+                "name": name + " (Test)", "title": name + " (Test)",
+                "url": f"http://38.76.152.22:8000/play/{path}/index.m3u8",
+                "behaviorHints": {"notWebReady": True},
+            })
     http.base = os.environ.get("RENDER_EXTERNAL_URL", "https://n1-private-live-v2.onrender.com").rstrip("/")
     http.hd = {}
     def load_hd_catalog():
@@ -208,5 +217,5 @@ if __name__ == "__main__":
         print("Saudi HD catalog:", ", ".join(m["name"] for m, _ in http.hd.values()), flush=True)
     if key:
         Thread(target=load_hd_catalog, daemon=True).start()
-    print(f"TV-P service listening; {len(channels)} configured direct channels; no credentials or URLs logged", flush=True)
+    print(f"TV-P service listening; {len(http.channels)} configured direct channels; no credentials or URLs logged", flush=True)
     http.serve_forever()
