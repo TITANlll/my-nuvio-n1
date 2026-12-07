@@ -168,3 +168,21 @@ hd.m3u8
         self.assertEqual(read("stream/tv/" + identifier + ".json")[1]["streams"][0]["url"],
                          base + "/" + key + "/hd/" + identifier + ".m3u8")
         self.assertEqual(route("/wrong/catalog/tv/" + UAE_CATALOG + ".json", key, [], entries)[0], 404)
+
+    def test_mbc_collection_reuses_existing_verified_ids(self):
+        from private_tv.server import MBC_CATALOG
+        from private_tv import hd_catalog
+        source = "https://example.org/master.m3u8"
+        mbc_id = hd_catalog.PREFIX + "mbc1"
+        other_id = hd_catalog.PREFIX + "sbc"
+        hd = {mbc_id: ({"id": mbc_id, "name": "MBC 1", "type": "tv", "genres": ["MBC Group"]}, source),
+              other_id: ({"id": other_id, "name": "SBC", "type": "tv", "genres": ["Saudi"]}, source)}
+        key = "x" * 40
+        base = "https://example.org"
+        def read(endpoint):
+            return route("/" + key + "/" + endpoint, key, [], hd, base)
+        self.assertEqual([m["id"] for m in read("catalog/tv/" + MBC_CATALOG + ".json")[1]["metas"]], [mbc_id])
+        self.assertEqual(len(read("catalog/tv/saudi-arabia-hd.json")[1]["metas"]), 2)
+        self.assertEqual(read("stream/tv/" + mbc_id + ".json")[1]["streams"][0]["url"],
+                         base + "/" + key + "/hd/" + mbc_id + ".m3u8")
+        self.assertEqual(route("/wrong/catalog/tv/" + MBC_CATALOG + ".json", key, [], hd)[0], 404)
