@@ -181,6 +181,43 @@ def build_aloula(reader=aloula_read, checker=hd_catalog.hd_master):
     with ThreadPoolExecutor(max_workers=6) as pool:
         return dict(item for item in pool.map(check, rows[:100]) if item)
 
+# UAE broadcaster feeds listed in the public IPTV directory.
+# No geo-restricted or subscription feeds; admission requires clear HD and audio.
+UAE_CATALOG = "uae-hd"
+UAE_PREFIX = "n1uaehd:"
+UAE_SOURCES = (
+    ("Sharjah TV", "https://live.kwikmotion.com/smc1live/smc1tv.smil/playlist.m3u8"),
+    ("Sharjah 2", "https://svs.itworkscdn.net/smc2live/smc2tv.smil/playlist.m3u8"),
+    ("Al Wousta TV", "https://svs.itworkscdn.net/alwoustalive/alwoustatv.smil/playlist.m3u8"),
+    ("Al Sharqiya from Kalba", "https://svs.itworkscdn.net/kablatvlive/kabtv1.smil/playlist.m3u8"),
+    ("Ajman TV", "https://cdn1.logichost.in/ajmantv/live/playlist.m3u8"),
+    ("Fujairah TV", "https://live.kwikmotion.com/fujairahlive/fujairah.smil/playlist.m3u8"),
+    ("Sky News Arabia", "https://live-stream.skynewsarabia.com/c-horizontal-channel/horizontal-stream/index.m3u8"),
+    ("Sky News Arabia", "https://stream.skynewsarabia.com/ott/ott.m3u8"),
+    ("Al Arabiya", "https://live.alarabiya.net/alarabiapublish/alarabiya.smil/playlist.m3u8"),
+    ("Al Arabiya Programs", "https://live.alarabiya.net/alarabiapublish/aaprograms.smil/playlist.m3u8"),
+    ("Al Arabiya Business", "https://live.alarabiya.net/alarabiapublish/aswaaq.smil/playlist.m3u8"),
+    ("CNBC Arabia", "https://cnbc-live.akamaized.net/cnbc/master.m3u8"),
+)
+def build_uae(checker=hd_catalog.hd_master):
+    from concurrent.futures import ThreadPoolExecutor
+    sources = {}
+    for name, url in UAE_SOURCES:
+        sources.setdefault(name, []).append(url)
+    def check(entry):
+        name, urls = entry
+        for url in urls:
+            try:
+                if checker(url):
+                    identifier = UAE_PREFIX + hd_catalog.key(name)
+                    return identifier, ({"id": identifier, "type": "tv", "name": name,
+                                         "genres": ["UAE"], "posterShape": "landscape"}, url)
+            except (OSError, ValueError):
+                continue
+        return None
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        return dict(row for row in pool.map(check, sources.items()) if row)
+
 def route(path, token, channels, hd=None, base=""):
     hd = hd or {}
     if path == "/health":
@@ -214,13 +251,15 @@ def route(path, token, channels, hd=None, base=""):
                 return 302, {"location": fallback}
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.3.1", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.4.0", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + ECONOMY_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(ECONOMY_PREFIX)]}
     if endpoint == "catalog/tv/" + ALOULA_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(ALOULA_PREFIX)]}
+    if endpoint == "catalog/tv/" + UAE_CATALOG + ".json":
+        return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(UAE_PREFIX)]}
     for prefix, suffix in (("meta/tv/", ".json"), ("stream/tv/", ".json"), ("hd/", ".m3u8")):
         if endpoint.startswith(prefix) and endpoint.endswith(suffix):
             identifier = endpoint[len(prefix):-len(suffix)]
@@ -351,6 +390,12 @@ if __name__ == "__main__":
                 print("Aloula HD catalog:", len(aloula), "verified channels", flush=True)
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
                 print("Aloula directory unavailable; existing catalogs unchanged", flush=True)
+            try:
+                uae = build_uae()
+                http.hd = {**http.hd, **uae}
+                print("UAE HD catalog:", ", ".join(m["name"] for m, _ in uae.values()), flush=True)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                print("UAE catalog unavailable; existing catalogs unchanged", flush=True)
         Thread(target=load_catalogs, daemon=True).start()
     print(f"TV-P service listening; {len(http.channels)} configured direct channels; no credentials or URLs logged", flush=True)
     http.serve_forever()
