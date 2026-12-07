@@ -273,6 +273,15 @@ def build_international(checker=hd_catalog.hd_master, lineup=INTERNATIONAL_SOURC
     with ThreadPoolExecutor(max_workers=8) as pool:
         return dict(row for row in pool.map(check, sources.items()) if row)
 
+KIDS_CATALOG = "kids-languages-hd"
+KIDS_PREFIX = "n1kids:"
+KIDS_SOURCES = (
+    ("Gulli (French)", "https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/gulli/live.livx/playlist.m3u8"),
+    ("Clan (Spanish)", "https://lge-lgla2.otteravision.com/lge/lgcla/lgcla.m3u8"),
+)
+def build_kids(checker=hd_catalog.hd_master):
+    return build_international(checker, KIDS_SOURCES, KIDS_PREFIX, "Kids — Languages")
+
 def build_sports(checker=hd_catalog.hd_master):
     return build_international(checker, SPORTS_SOURCES, SPORTS_PREFIX, "Sports")
 
@@ -310,7 +319,7 @@ def route(path, token, channels, hd=None, base=""):
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
             "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.8", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.4.9", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + MBC_CATALOG + ".json":
@@ -328,6 +337,8 @@ def route(path, token, channels, hd=None, base=""):
     if endpoint == "catalog/tv/" + NEWS_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items()
                                if identifier.startswith(INTERNATIONAL_PREFIX) and meta["name"] in NEWS_NAMES]}
+    if endpoint == "catalog/tv/" + KIDS_CATALOG + ".json":
+        return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(KIDS_PREFIX)]}
     if endpoint == "catalog/tv/" + SPORTS_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(SPORTS_PREFIX)]}
     for prefix, suffix in (("meta/tv/", ".json"), ("stream/tv/", ".json"), ("hd/", ".m3u8")):
@@ -354,7 +365,7 @@ def route(path, token, channels, hd=None, base=""):
                     except (OSError, ValueError):
                         playlist = None
                     return (200, playlist) if playlist else (503, {"error": "HD source unavailable"})
-                if identifier.startswith((INTERNATIONAL_PREFIX, SPORTS_PREFIX)):
+                if identifier.startswith((INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX)):
                     return 200, {"streams": [{"name": meta["name"], "title": "Original broadcaster • Auto",
                                               "url": source, "behaviorHints": {"notWebReady": True}}]}
                 if identifier.startswith(ECONOMY_PREFIX) and hd_catalog.key(meta["name"]) in ECONOMY_DIRECT_FIRST:
@@ -411,11 +422,11 @@ def route(path, token, channels, hd=None, base=""):
         seen_names = {hd_catalog.key(s["name"]) for s in streams}
         seen_urls = {s.get("url") for s in streams}
         for identifier, (entry, source) in hd.items():
-            if not identifier.startswith((ECONOMY_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX)) or hd_catalog.key(entry["name"]) in seen_names or source in seen_urls:
+            if not identifier.startswith((ECONOMY_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX)) or hd_catalog.key(entry["name"]) in seen_names or source in seen_urls:
                 continue
-            playback = source if identifier.startswith((INTERNATIONAL_PREFIX, SPORTS_PREFIX)) or hd_catalog.key(entry["name"]) in ECONOMY_DIRECT_FIRST else f"{base}/{token}/hd/{identifier}.m3u8"
+            playback = source if identifier.startswith((INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX)) or hd_catalog.key(entry["name"]) in ECONOMY_DIRECT_FIRST else f"{base}/{token}/hd/{identifier}.m3u8"
             streams.append({"name": entry["name"], "title": entry["name"], "url": playback,
-                            "description": ("Sports | HD" if identifier.startswith(SPORTS_PREFIX) else "International | HD" if identifier.startswith(INTERNATIONAL_PREFIX) else "Business & Economy | HD"), "behaviorHints": {"notWebReady": True}})
+                            "description": ("Kids | Languages | HD" if identifier.startswith(KIDS_PREFIX) else "Sports | HD" if identifier.startswith(SPORTS_PREFIX) else "International | HD" if identifier.startswith(INTERNATIONAL_PREFIX) else "Business & Economy | HD"), "behaviorHints": {"notWebReady": True}})
             seen_names.add(hd_catalog.key(entry["name"]))
             seen_urls.add(source)
         return 200, {"streams": streams}
@@ -503,6 +514,12 @@ if __name__ == "__main__":
                     print("Sports HD catalog:", ", ".join(m["name"] for m, _ in sports.values()), flush=True)
                 except (OSError, ValueError, TypeError):
                     print("Sports catalog unavailable; existing catalogs unchanged", flush=True)
+                try:
+                    kids = build_kids()
+                    http.hd = {**http.hd, **kids}
+                    print("Kids HD catalog:", ", ".join(m["name"] for m, _ in kids.values()), flush=True)
+                except (OSError, ValueError, TypeError):
+                    print("Kids HD catalog unavailable; existing catalogs unchanged", flush=True)
         Thread(target=load_all_catalogs, daemon=True).start()
     print(f"TV-P service listening; {len(http.channels)} configured direct channels; no credentials or URLs logged", flush=True)
     http.serve_forever()
