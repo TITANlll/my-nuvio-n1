@@ -228,3 +228,21 @@ hd.m3u8
         self.assertEqual(len(read("stream/tv/n1private:tv.json")[1]["streams"]), 2)
         self.assertEqual(len(read("stream/tv/n1private:tv.json", [{"name": "Bloomberg Originals", "url": source}])[1]["streams"]), 1)
         self.assertEqual(route("/wrong/catalog/tv/" + INTERNATIONAL_CATALOG + ".json", key, [], entries)[0], 404)
+
+    def test_sports_catalog_al_kass_validation(self):
+        from private_tv.server import build_sports, SPORTS_SOURCES, SPORTS_CATALOG, SPORTS_PREFIX
+        self.assertEqual(len(SPORTS_SOURCES), 4)
+        self.assertEqual(build_sports(lambda url: None), {})
+        source = SPORTS_SOURCES[0][1]
+        entries = build_sports(lambda url: url == source)
+        identifier = SPORTS_PREFIX + "alkass1"
+        self.assertIn(identifier, entries)
+        token = "x" * 40
+        base = "https://example.org"
+        def read(endpoint, channels=None):
+            return route("/" + token + "/" + endpoint, token, channels or [], entries, base)
+        self.assertEqual(read("catalog/tv/" + SPORTS_CATALOG + ".json")[1]["metas"][0]["name"], "Al Kass 1")
+        self.assertEqual(read("stream/tv/" + identifier + ".json")[1]["streams"][0]["url"], source)
+        self.assertEqual(read("catalog/tv/international-hd.json")[1]["metas"], [])
+        self.assertEqual(len(read("stream/tv/n1private:tv.json")[1]["streams"]), 1)
+        self.assertEqual(len(read("stream/tv/n1private:tv.json", [{"name": "Al Kass 1", "url": source}])[1]["streams"]), 1)
