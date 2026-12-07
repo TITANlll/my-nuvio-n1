@@ -270,11 +270,18 @@ hd.m3u8
         self.assertEqual(route("/" + key + "/stream/tv/n1private:tv.json", key, [broken, good], hd)[1]["streams"][0]["url"], "https://example.org/verified.m3u8")
 
     def test_quran_hd_alternative_preserves_existing_route(self):
+        from private_tv import hd_catalog
         key = "x" * 40
         base = "https://example.org"
         channels = [{"name": "Quran TV", "title": "Quran TV", "url": "https://example.org/quran.m3u8"}]
-        status, payload = route("/" + key + "/stream/tv/n1private:tv.json", key, channels, base=base)
+        path = "/" + key + "/stream/tv/n1private:tv.json"
+        status, payload = route(path, key, channels, base=base)
         self.assertEqual(status, 200)
-        self.assertEqual(payload["streams"][0]["url"], "http://m.live.net.sa:1935/live/quran/gmswf.m3u8")
-        self.assertEqual(payload["streams"][1]["url"], base + "/" + key + "/aloula/qurantv.m3u8")
-        self.assertEqual(len(payload["streams"]), 2)
+        self.assertEqual(len(payload["streams"]), 1)
+        self.assertEqual(payload["streams"][0]["url"], base + "/" + key + "/aloula/qurantv.m3u8")
+        identifier = hd_catalog.PREFIX + "qurantv"
+        hd = {identifier: ({"id": identifier, "name": "Quran TV", "type": "tv"}, "https://example.org/hd.m3u8")}
+        streams = route(path, key, channels, hd, base)[1]["streams"]
+        self.assertEqual(len(streams), 2)
+        self.assertEqual(streams[0]["url"], "https://example.org/hd.m3u8")
+        self.assertEqual(streams[1], payload["streams"][0])
