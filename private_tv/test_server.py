@@ -116,11 +116,18 @@ hd.m3u8
         self.assertEqual(read("catalog/tv/saudi-arabia-hd.json")[1]["metas"], [])
         self.assertEqual(read("catalog/tv/" + ECONOMY_CATALOG + ".json")[1]["metas"][0]["id"], identifier)
         self.assertEqual(read("meta/tv/" + identifier + ".json")[1]["meta"]["name"], "CNBC Arabia")
-        self.assertEqual(read("stream/tv/" + identifier + ".json")[1]["streams"][0]["url"],
-                         base + "/" + key + "/hd/" + identifier + ".m3u8")
+        options = read("stream/tv/" + identifier + ".json")[1]["streams"]
+        self.assertEqual(options[0]["url"], source)
+        self.assertEqual(options[1]["url"], base + "/" + key + "/hd/" + identifier + ".m3u8")
+        yahoo_url = ECONOMY_SOURCES[-1][1]
+        yahoo = build_economy(lambda url: url == yahoo_url)
+        yahoo_id = next(iter(yahoo))
+        self.assertEqual(route("/" + key + "/stream/tv/" + yahoo_id + ".json", key, [], yahoo, base)[1]["streams"][0]["url"],
+                         base + "/" + key + "/hd/" + yahoo_id + ".m3u8")
         streams = read("stream/tv/n1private:tv.json")[1]["streams"]
         self.assertEqual(streams[0], original)
         self.assertEqual(len(streams), 2)
+        self.assertEqual(streams[1]["url"], source)
         self.assertEqual(len(read("stream/tv/n1private:tv.json", [{"name": "CNBC Arabia", "url": source}])[1]["streams"]), 1)
         self.assertEqual(route("/wrong/catalog/tv/" + ECONOMY_CATALOG + ".json", key, [], economy)[0], 404)
 
