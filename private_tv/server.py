@@ -106,6 +106,7 @@ def aloula_source(channel):
 # Only clear, reachable HD video with declared audio is admitted.
 ECONOMY_CATALOG = "business-economy"
 ECONOMY_PREFIX = "n1economy:"
+ECONOMY_DIRECT_FIRST = {"cnbcarabia", "alarabiyabusiness"}
 ECONOMY_SOURCES = (
     ("CNBC Arabia", "https://cnbc-live.akamaized.net/cnbc/master.m3u8"),
     ("Al Arabiya Business", "https://live.alarabiya.net/alarabiapublish/aswaaq.smil/playlist.m3u8"),
@@ -254,7 +255,7 @@ def route(path, token, channels, hd=None, base=""):
                 return 302, {"location": fallback}
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.1", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.4.2", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + MBC_CATALOG + ".json":
@@ -291,6 +292,13 @@ def route(path, token, channels, hd=None, base=""):
                     except (OSError, ValueError):
                         playlist = None
                     return (200, playlist) if playlist else (503, {"error": "HD source unavailable"})
+                if identifier.startswith(ECONOMY_PREFIX) and hd_catalog.key(meta["name"]) in ECONOMY_DIRECT_FIRST:
+                    return 200, {"streams": [
+                        {"name": meta["name"], "title": "Original broadcaster • Auto", "url": source,
+                         "behaviorHints": {"notWebReady": True}},
+                        {"name": meta["name"], "title": "HD filtered • Backup", "url": f"{base}/{token}/hd/{identifier}.m3u8",
+                         "behaviorHints": {"notWebReady": True}},
+                    ]}
                 if hd_catalog.key(meta["name"]) in ALOULA:
                     channel = hd_catalog.key(meta["name"])
                     return 200, {"streams": [
@@ -322,7 +330,8 @@ def route(path, token, channels, hd=None, base=""):
         for identifier, (entry, source) in hd.items():
             if not identifier.startswith(ECONOMY_PREFIX) or hd_catalog.key(entry["name"]) in seen_names or source in seen_urls:
                 continue
-            streams.append({"name": entry["name"], "title": entry["name"], "url": f"{base}/{token}/hd/{identifier}.m3u8",
+            playback = source if hd_catalog.key(entry["name"]) in ECONOMY_DIRECT_FIRST else f"{base}/{token}/hd/{identifier}.m3u8"
+            streams.append({"name": entry["name"], "title": entry["name"], "url": playback,
                             "description": "Business & Economy | HD", "behaviorHints": {"notWebReady": True}})
             seen_names.add(hd_catalog.key(entry["name"]))
             seen_urls.add(source)
