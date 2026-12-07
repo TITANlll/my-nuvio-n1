@@ -123,3 +123,29 @@ hd.m3u8
         self.assertEqual(len(streams), 2)
         self.assertEqual(len(read("stream/tv/n1private:tv.json", [{"name": "CNBC Arabia", "url": source}])[1]["streams"]), 1)
         self.assertEqual(route("/wrong/catalog/tv/" + ECONOMY_CATALOG + ".json", key, [], economy)[0], 404)
+
+    def test_aloula_discovery_and_isolation(self):
+        from private_tv.server import build_aloula, ALOULA_CATALOG, ALOULA_PREFIX
+        source = "https://live.kwikmotion.com/example/master.m3u8"
+        def reader(path):
+            if path == "v1/channels":
+                return [{"id": 1, "title": "Live One", "has_live": True},
+                        {"id": 2, "title": "Live Two", "has_live": True},
+                        {"id": 3, "title": "VOD", "has_live": False},
+                        {"id": 4, "title": "Unverified", "has_live": True}]
+            return {"streams": {"hls": source if path.endswith("/1/player") or path.endswith("/2/player") else "https://example.org/invalid.m3u8"}}
+        entries = build_aloula(reader, lambda url: url == source)
+        self.assertEqual(len(entries), 2)
+        token = "x" * 40
+        base = "https://example.org"
+        def read(endpoint):
+            return route("/" + token + "/" + endpoint, token, [], entries, base)
+        self.assertEqual(len(read("catalog/tv/" + ALOULA_CATALOG + ".json")[1]["metas"]), 2)
+        self.assertEqual(read("catalog/tv/saudi-arabia-hd.json")[1]["metas"], [])
+        self.assertEqual(read("catalog/tv/business-economy.json")[1]["metas"], [])
+        self.assertEqual(read("stream/tv/n1private:tv.json")[1]["streams"], [])
+        identifier = ALOULA_PREFIX + "1"
+        self.assertEqual(read("meta/tv/" + identifier + ".json")[1]["meta"]["name"], "Live One")
+        self.assertEqual(read("stream/tv/" + identifier + ".json")[1]["streams"][0]["url"],
+                         base + "/" + token + "/hd/" + identifier + ".m3u8")
+        self.assertEqual(route("/wrong/catalog/tv/" + ALOULA_CATALOG + ".json", token, [], entries)[0], 404)
