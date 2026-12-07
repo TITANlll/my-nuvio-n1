@@ -209,7 +209,7 @@ hd.m3u8
 
     def test_international_catalog_validates_and_deduplicates(self):
         from private_tv.server import build_international, INTERNATIONAL_CATALOG, INTERNATIONAL_SOURCES, INTERNATIONAL_PREFIX
-        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 8)
+        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 13)
         self.assertFalse(any("TRT" in name for name, _ in INTERNATIONAL_SOURCES))
         self.assertEqual(build_international(lambda url: None), {})
         source = dict(INTERNATIONAL_SOURCES)["Bloomberg Originals"]
@@ -246,3 +246,25 @@ hd.m3u8
         self.assertEqual(read("catalog/tv/international-hd.json")[1]["metas"], [])
         self.assertEqual(len(read("stream/tv/n1private:tv.json")[1]["streams"]), 1)
         self.assertEqual(len(read("stream/tv/n1private:tv.json", [{"name": "Al Kass 1", "url": source}])[1]["streams"]), 1)
+
+    def test_live_artwork_news_and_rotana(self):
+        import struct
+        from private_tv.server import INTERNATIONAL_SOURCES, build_international, NEWS_CATALOG
+        from private_tv import hd_catalog
+        key = "x" * 40
+        base = "https://example.org"
+        status, png = route("/artwork/live-tv-v1.png", "", [])
+        self.assertEqual(status, 200)
+        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(struct.unpack(">II", png[16:24]), (1920, 1080))
+        meta = route("/" + key + "/meta/tv/n1private:tv.json", key, [], base=base)[1]["meta"]
+        self.assertEqual(meta["poster"], base + "/artwork/live-tv-v1.png")
+        source = dict(INTERNATIONAL_SOURCES)["France 24 English"]
+        entries = build_international(lambda url: url == source)
+        self.assertEqual(route("/" + key + "/catalog/tv/" + NEWS_CATALOG + ".json", key, [], entries, base)[1]["metas"][0]["name"], "France 24 English")
+        broken = {"name": "Rotana Khalijia", "url": "https://example.org/old.m3u8"}
+        good = {"name": "Existing", "url": "https://example.org/live.m3u8"}
+        self.assertEqual(route("/" + key + "/stream/tv/n1private:tv.json", key, [broken, good])[1]["streams"], [good])
+        identifier = hd_catalog.PREFIX + "rotanakhalijia"
+        hd = {identifier: ({"id": identifier, "name": "Rotana Khalijia", "type": "tv"}, "https://example.org/verified.m3u8")}
+        self.assertEqual(route("/" + key + "/stream/tv/n1private:tv.json", key, [broken, good], hd)[1]["streams"][0]["url"], "https://example.org/verified.m3u8")
