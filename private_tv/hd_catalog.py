@@ -11,6 +11,7 @@ CATALOG = "saudi-arabia-hd"
 PREFIX = "n1saudihd:"
 LINEUP = json.loads(Path(__file__).with_name("saudi_lineup.json").read_text())
 EXTRA = (
+    ("Quran TV", "https://cdnamd-hls-globecast.akamaized.net/live/ramdisk/saudi_quran/hls1/saudi_quran.m3u8"),
     ("MBC Masr Drama", "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-masr-drama/567b703c19ede6598222de81b0e4508b/index.m3u8"),
     ("MBC 1", "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-1/15cf99af5de54063fdabfefe66adc075/index.m3u8"),
     ("MBC 4", "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-4/24f134f1cd63db9346439e96b86ca6ed/index.m3u8"),
