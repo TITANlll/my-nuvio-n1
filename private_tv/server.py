@@ -130,6 +130,57 @@ def build_economy(checker=hd_catalog.hd_master):
     with ThreadPoolExecutor(max_workers=7) as pool:
         return dict(row for row in pool.map(check, ECONOMY_SOURCES) if row)
 
+# Discover all publicly available live channels from Aloula's channel directory.
+ALOULA_CATALOG = "aloula-live"
+ALOULA_PREFIX = "n1aloula:"
+ALOULA_API = "https://aloula.faulio.com/api/"
+def aloula_read(path):
+    with urlopen(ALOULA_API + path, timeout=6) as response:
+        if response.geturl() != ALOULA_API + path:
+            raise ValueError("Unexpected API redirect")
+        raw = response.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024:
+            raise ValueError("API response too large")
+        return json.loads(raw)
+
+def aloula_player(channel_id, reader=aloula_read):
+    if type(channel_id) is not int or channel_id <= 0:
+        return None
+    response = reader(f"v1.1/channels/{channel_id}/player")
+    url = response.get("streams", {}).get("hls")
+    if not isinstance(url, str):
+        return None
+    p = urlsplit(url)
+    if p.scheme != "https" or p.hostname != "live.kwikmotion.com" or p.username or p.password or p.fragment or p.port not in (None, 443):
+        return None
+    return url
+
+def build_aloula(reader=aloula_read, checker=hd_catalog.hd_master):
+    from concurrent.futures import ThreadPoolExecutor
+    rows = reader("v1/channels")
+    if not isinstance(rows, list):
+        raise ValueError("Invalid Aloula channel list")
+    def check(row):
+        if not isinstance(row, dict) or row.get("has_live") is not True:
+            return None
+        channel_id = row.get("id")
+        title = row.get("title")
+        if type(channel_id) is not int or channel_id <= 0 or not isinstance(title, str) or not title.strip():
+            return None
+        identifier = ALOULA_PREFIX + str(channel_id)
+        try:
+            source = aloula_player(channel_id, reader)
+            passed = bool(source and checker(source))
+            print("Aloula channel:", title[:100], "HD reachable" if passed else "HD not verified", flush=True)
+            if not passed:
+                return None
+            return identifier, ({"id": identifier, "type": "tv", "name": title[:100], "genres": ["Aloula"], "posterShape": "landscape"}, channel_id)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            print("Aloula channel:", title[:100], "unavailable", flush=True)
+            return None
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        return dict(item for item in pool.map(check, rows[:100]) if item)
+
 def route(path, token, channels, hd=None, base=""):
     hd = hd or {}
     if path == "/health":
@@ -163,11 +214,13 @@ def route(path, token, channels, hd=None, base=""):
                 return 302, {"location": fallback}
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.3.0", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.3.1", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + ECONOMY_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(ECONOMY_PREFIX)]}
+    if endpoint == "catalog/tv/" + ALOULA_CATALOG + ".json":
+        return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(ALOULA_PREFIX)]}
     for prefix, suffix in (("meta/tv/", ".json"), ("stream/tv/", ".json"), ("hd/", ".m3u8")):
         if endpoint.startswith(prefix) and endpoint.endswith(suffix):
             identifier = endpoint[len(prefix):-len(suffix)]
@@ -175,6 +228,17 @@ def route(path, token, channels, hd=None, base=""):
                 meta, source = hd[identifier]
                 if prefix == "meta/tv/":
                     return 200, {"meta": meta}
+                if identifier.startswith(ALOULA_PREFIX):
+                    if prefix == "stream/tv/":
+                        return 200, {"streams": [{"name": meta["name"], "title": "Aloula HD", "url": f"{base}/{token}/hd/{identifier}.m3u8"}]}
+                    try:
+                        current = aloula_player(source)
+                        if current and hd_catalog.hd_master(current):
+                            # Hand off the original broadcaster URL; no video proxy or access-control workaround.
+                            return 302, {"location": current}
+                    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                        pass
+                    return 503, {"error": "Aloula HD source unavailable"}
                 if prefix == "hd/":
                     try:
                         playlist = hd_catalog.hd_master(source)
@@ -281,6 +345,12 @@ if __name__ == "__main__":
                 load_hd_catalog()
             finally:
                 http.hd = {**http.hd, **load_economy_catalog()}
+            try:
+                aloula = build_aloula()
+                http.hd = {**http.hd, **aloula}
+                print("Aloula HD catalog:", len(aloula), "verified channels", flush=True)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                print("Aloula directory unavailable; existing catalogs unchanged", flush=True)
         Thread(target=load_catalogs, daemon=True).start()
     print(f"TV-P service listening; {len(http.channels)} configured direct channels; no credentials or URLs logged", flush=True)
     http.serve_forever()
