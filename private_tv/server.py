@@ -5,6 +5,7 @@ import os
 import re
 from private_tv.saudi_hd import CANDIDATES, expand
 from private_tv import hd_catalog
+from private_tv.live_artwork import poster_png
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, unquote
@@ -223,7 +224,17 @@ def build_uae(checker=hd_catalog.hd_master):
 # International free live channels; only verified clear HD feeds enter the lineup.
 INTERNATIONAL_CATALOG = "international-hd"
 INTERNATIONAL_PREFIX = "n1international:"
+NEWS_CATALOG = "international-news-hd"
+NEWS_NAMES = {"France 24 English", "France 24 Arabic", "DW English", "DW Arabic", "Al Jazeera English", "NBC News NOW", "NHK World Japan", "Medi 1 Arabic"}
 INTERNATIONAL_SOURCES = (
+    ("France 24 English", "https://live.france24.com/hls/live/2037218-b/F24_EN_HI_HLS/master_5000.m3u8"),
+    ("France 24 English", "https://live.france24.com/hls/live/2037218/F24_EN_HI_HLS/master_5000.m3u8"),
+    ("France 24 Arabic", "https://live.france24.com/hls/live/2037222-b/F24_AR_HI_HLS/master_5000.m3u8"),
+    ("France 24 Arabic", "https://live.france24.com/hls/live/2037222/F24_AR_HI_HLS/master_5000.m3u8"),
+    ("DW English", "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/master.m3u8"),
+    ("DW Arabic", "https://dwamdstream103.akamaized.net/hls/live/2015526/dwstream103/master.m3u8"),
+    ("Al Jazeera English", "https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8"),
+    ("Al Jazeera English", "https://live-hls-apps-aje-v3-fa.getaj.net/AJE/index.m3u8"),
     ("Bloomberg TV+", "https://bloomberg.com/media-manifest/streams/phoenix-us.m3u8"),
     ("Bloomberg Originals", "https://bloomberg.com/media-manifest/streams/qt.m3u8"),
     ("CGTN Documentary", "https://hlspackager.akamaized.net/live/DB/CGTN_DOCUMENTARY/HLS/CGTN_DOCUMENTARY.m3u8"),
@@ -272,6 +283,8 @@ def route(path, token, channels, hd=None, base=""):
     hd = hd or {}
     if path == "/health":
         return 200, {"ok": True}
+    if path == "/artwork/live-tv-v1.png":
+        return 200, poster_png()
     parts = path.split("/", 2)
     if len(parts) != 3 or not token or not hmac.compare_digest(parts[1].encode(), token.encode()):
         return 404, {"error": "Not found"}
@@ -299,9 +312,10 @@ def route(path, token, channels, hd=None, base=""):
                     pass
             if fallback:
                 return 302, {"location": fallback}
-    meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
+    meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
+            "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.5", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.4.6", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + MBC_CATALOG + ".json":
@@ -316,6 +330,9 @@ def route(path, token, channels, hd=None, base=""):
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(UAE_PREFIX)]}
     if endpoint == "catalog/tv/" + INTERNATIONAL_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(INTERNATIONAL_PREFIX)]}
+    if endpoint == "catalog/tv/" + NEWS_CATALOG + ".json":
+        return 200, {"metas": [meta for identifier, (meta, _) in hd.items()
+                               if identifier.startswith(INTERNATIONAL_PREFIX) and meta["name"] in NEWS_NAMES]}
     if endpoint == "catalog/tv/" + SPORTS_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(SPORTS_PREFIX)]}
     for prefix, suffix in (("meta/tv/", ".json"), ("stream/tv/", ".json"), ("hd/", ".m3u8")):
@@ -368,6 +385,11 @@ def route(path, token, channels, hd=None, base=""):
         streams = []
         for stream in channels:
             channel = hd_catalog.key(stream["name"])
+            if channel in {"rotanakhalijia", "rotanacinemaksa", "rotanadrama", "rotanacomedy"}:
+                verified = hd.get(hd_catalog.PREFIX + channel)
+                if verified:
+                    streams.append(dict(stream, url=verified[1]))
+                continue
             if channel == "sauditv":
                 streams.append(dict(stream, url=SAUDI_TV_HD))
                 label = "Saudi TV (Globecast 360p)"
@@ -378,6 +400,12 @@ def route(path, token, channels, hd=None, base=""):
                 streams.append(dict(stream, url=f"{base}/{token}/aloula/{channel}.m3u8"))
             else:
                 streams.append(stream)
+        # Re-add the requested Rotana channels only when their actual HD source passes.
+        for identifier, (entry, source) in hd.items():
+            if identifier.startswith(hd_catalog.PREFIX) and hd_catalog.key(entry["name"]) in {"rotanakhalijia", "rotanacinemaksa", "rotanadrama", "rotanacomedy"}:
+                if not any(hd_catalog.key(s["name"]) == hd_catalog.key(entry["name"]) for s in streams):
+                    streams.append({"name": entry["name"], "title": entry["name"], "url": source,
+                                    "behaviorHints": {"notWebReady": True}})
         seen_names = {hd_catalog.key(s["name"]) for s in streams}
         seen_urls = {s.get("url") for s in streams}
         for identifier, (entry, source) in hd.items():
@@ -403,11 +431,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             return
+        artwork = isinstance(payload, bytes)
         playlist = isinstance(payload, str)
-        raw = payload.encode() if playlist else json.dumps(payload, ensure_ascii=False).encode()
+        raw = payload if artwork else payload.encode() if playlist else json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(status)
-        self.send_header("Content-Type", "application/vnd.apple.mpegurl" if playlist else "application/json; charset=utf-8")
-        self.send_header("Cache-Control", "private, no-store, max-age=0")
+        self.send_header("Content-Type", "image/png" if artwork else "application/vnd.apple.mpegurl" if playlist else "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "public, max-age=86400" if artwork else "private, no-store, max-age=0")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Robots-Tag", "noindex, nofollow")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -425,18 +454,6 @@ if __name__ == "__main__":
     http = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler)
     http.access_key = key
     http.channels = list(channels)
-    if key:
-        requested = {"rotanakhalijia", "rotanacinemaksa", "rotanadrama", "rotanacomedy"}
-        existing = {hd_catalog.key(channel["name"]) for channel in channels}
-        existing_urls = {channel["url"] for channel in channels}
-        for name, url in CANDIDATES:
-            slug = hd_catalog.key(name)
-            if slug in requested and slug not in existing and url not in existing_urls:
-                label = "Rotana Khalijia" if slug == "rotanakhalijia" else name
-                http.channels.append({"name": label, "title": label, "url": url,
-                                      "behaviorHints": {"notWebReady": True}})
-                existing.add(slug)
-                existing_urls.add(url)
     http.base = os.environ.get("RENDER_EXTERNAL_URL", "https://n1-private-live-v2.onrender.com").rstrip("/")
     http.hd = {}
     def load_hd_catalog():
