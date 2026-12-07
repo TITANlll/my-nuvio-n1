@@ -164,11 +164,20 @@ def route(path, token, channels, hd=None, base=""):
     if endpoint == "meta/tv/" + ITEM + ".json":
         return 200, {"meta": meta}
     if endpoint == "stream/tv/" + ITEM + ".json":
-        return 200, {"streams": [
-            dict(s, url=SAUDI_TV_HD) if hd_catalog.key(s["name"]) == "sauditv" else
-            dict(s, url=f"{base}/{token}/aloula/{hd_catalog.key(s['name'])}.m3u8")
-            if hd_catalog.key(s["name"]) in ALOULA else s for s in channels
-        ]}
+        streams = []
+        for stream in channels:
+            channel = hd_catalog.key(stream["name"])
+            if channel == "sauditv":
+                streams.append(dict(stream, url=SAUDI_TV_HD))
+                label = "Saudi TV (Globecast 360p)"
+                streams.append({"name": label, "title": label,
+                                "url": "https://cdn-globecast.akamaized.net/live/eds/saudi_tv/hls_roku/index.m3u8",
+                                "behaviorHints": {"notWebReady": True}})
+            elif channel in ALOULA:
+                streams.append(dict(stream, url=f"{base}/{token}/aloula/{channel}.m3u8"))
+            else:
+                streams.append(stream)
+        return 200, {"streams": streams}
     return 404, {"error": "Not found"}
 
 class Handler(BaseHTTPRequestHandler):
