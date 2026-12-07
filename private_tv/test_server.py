@@ -149,3 +149,22 @@ hd.m3u8
         self.assertEqual(read("stream/tv/" + identifier + ".json")[1]["streams"][0]["url"],
                          base + "/" + token + "/hd/" + identifier + ".m3u8")
         self.assertEqual(route("/wrong/catalog/tv/" + ALOULA_CATALOG + ".json", token, [], entries)[0], 404)
+
+    def test_uae_catalog_isolated_and_fallback(self):
+        from private_tv.server import build_uae, UAE_CATALOG, UAE_PREFIX, UAE_SOURCES
+        source = UAE_SOURCES[7][1]
+        entries = build_uae(lambda url: url == source)
+        self.assertEqual(len(entries), 1)
+        identifier = UAE_PREFIX + "skynewsarabia"
+        self.assertEqual(entries[identifier][1], source)
+        key = "x" * 40
+        base = "https://example.org"
+        def read(endpoint):
+            return route("/" + key + "/" + endpoint, key, [], entries, base)
+        self.assertEqual(read("catalog/tv/" + UAE_CATALOG + ".json")[1]["metas"][0]["name"], "Sky News Arabia")
+        self.assertEqual(read("catalog/tv/saudi-arabia-hd.json")[1]["metas"], [])
+        self.assertEqual(read("catalog/tv/business-economy.json")[1]["metas"], [])
+        self.assertEqual(read("catalog/tv/aloula-live.json")[1]["metas"], [])
+        self.assertEqual(read("stream/tv/" + identifier + ".json")[1]["streams"][0]["url"],
+                         base + "/" + key + "/hd/" + identifier + ".m3u8")
+        self.assertEqual(route("/wrong/catalog/tv/" + UAE_CATALOG + ".json", key, [], entries)[0], 404)
