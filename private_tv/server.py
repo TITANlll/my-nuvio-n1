@@ -2,6 +2,7 @@
 import hmac
 import json
 import os
+import time
 import re
 from private_tv.saudi_hd import expand
 from private_tv import hd_catalog
@@ -162,6 +163,12 @@ def route(path, token, channels, hd=None, base=""):
     if endpoint == "meta/tv/" + ITEM + ".json":
         return 200, {"meta": meta}
     if endpoint == "stream/tv/" + ITEM + ".json":
+        test_url = os.environ.get("N1_SAUDI_TV_TEST_URL", "")
+        expires = re.search(r"/hdntl=exp=(\d{10})~", test_url)
+        if (test_url.startswith("https://live.kwikmotion.com/ksa1live/ksa1.smil/")
+                and expires and int(expires[1]) > time.time()):
+            channels = [*channels, {"name": "Saudi TV (Test)", "title": "Saudi TV (Test)",
+                                    "url": test_url, "behaviorHints": {"notWebReady": True}}]
         return 200, {"streams": [
             dict(s, url=f"{base}/{token}/aloula/{hd_catalog.key(s['name'])}.m3u8")
             if hd_catalog.key(s["name"]) in ALOULA else s for s in channels
