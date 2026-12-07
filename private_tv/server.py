@@ -102,6 +102,34 @@ def aloula_source(channel):
             return url
     return None
 
+# Business sources: publicly listed live feeds, subject to availability and rights.
+# Only clear, reachable HD video with declared audio is admitted.
+ECONOMY_CATALOG = "business-economy"
+ECONOMY_PREFIX = "n1economy:"
+ECONOMY_SOURCES = (
+    ("CNBC Arabia", "https://cnbc-live.akamaized.net/cnbc/master.m3u8"),
+    ("Al Arabiya Business", "https://live.alarabiya.net/alarabiapublish/aswaaq.smil/playlist.m3u8"),
+    ("Bloomberg TV+", "https://bloomberg.com/media-manifest/streams/phoenix-us.m3u8"),
+    ("Bloomberg US", "https://bloomberg.com/media-manifest/streams/us.m3u8"),
+    ("Bloomberg Europe", "https://bloomberg.com/media-manifest/streams/eu.m3u8"),
+    ("Bloomberg Asia", "https://bloomberg.com/media-manifest/streams/asia.m3u8"),
+    ("Yahoo Finance", "https://d1ewctnvcwvvvu.cloudfront.net/playlist.m3u8"),
+)
+def build_economy(checker=hd_catalog.hd_master):
+    from concurrent.futures import ThreadPoolExecutor
+    def check(entry):
+        name, url = entry
+        try:
+            if not checker(url):
+                return None
+        except (OSError, ValueError):
+            return None
+        identifier = ECONOMY_PREFIX + hd_catalog.key(name)
+        return identifier, ({"id": identifier, "type": "tv", "name": name,
+                             "genres": ["Business & Economy"], "posterShape": "landscape"}, url)
+    with ThreadPoolExecutor(max_workers=7) as pool:
+        return dict(row for row in pool.map(check, ECONOMY_SOURCES) if row)
+
 def route(path, token, channels, hd=None, base=""):
     hd = hd or {}
     if path == "/health":
@@ -135,9 +163,11 @@ def route(path, token, channels, hd=None, base=""):
                 return 302, {"location": fallback}
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.2.2", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.3.0", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
-        return 200, {"metas": [meta for meta, _ in hd.values()]}
+        return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
+    if endpoint == "catalog/tv/" + ECONOMY_CATALOG + ".json":
+        return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(ECONOMY_PREFIX)]}
     for prefix, suffix in (("meta/tv/", ".json"), ("stream/tv/", ".json"), ("hd/", ".m3u8")):
         if endpoint.startswith(prefix) and endpoint.endswith(suffix):
             identifier = endpoint[len(prefix):-len(suffix)]
@@ -177,6 +207,15 @@ def route(path, token, channels, hd=None, base=""):
                 streams.append(dict(stream, url=f"{base}/{token}/aloula/{channel}.m3u8"))
             else:
                 streams.append(stream)
+        seen_names = {hd_catalog.key(s["name"]) for s in streams}
+        seen_urls = {s.get("url") for s in streams}
+        for identifier, (entry, source) in hd.items():
+            if not identifier.startswith(ECONOMY_PREFIX) or hd_catalog.key(entry["name"]) in seen_names or source in seen_urls:
+                continue
+            streams.append({"name": entry["name"], "title": entry["name"], "url": f"{base}/{token}/hd/{identifier}.m3u8",
+                            "description": "Business & Economy | HD", "behaviorHints": {"notWebReady": True}})
+            seen_names.add(hd_catalog.key(entry["name"]))
+            seen_urls.add(source)
         return 200, {"streams": streams}
     return 404, {"error": "Not found"}
 
@@ -231,7 +270,17 @@ if __name__ == "__main__":
     def load_hd_catalog():
         http.hd = hd_catalog.build(channels)
         print("Saudi HD catalog:", ", ".join(m["name"] for m, _ in http.hd.values()), flush=True)
+    def load_economy_catalog():
+        economy = build_economy()
+        print("Business HD catalog:", ", ".join(m["name"] for m, _ in economy.values()), flush=True)
+        return economy
     if key:
-        Thread(target=load_hd_catalog, daemon=True).start()
+        def load_catalogs():
+            # Preserve both independently; no business-feed failure blocks startup.
+            try:
+                load_hd_catalog()
+            finally:
+                http.hd = {**http.hd, **load_economy_catalog()}
+        Thread(target=load_catalogs, daemon=True).start()
     print(f"TV-P service listening; {len(http.channels)} configured direct channels; no credentials or URLs logged", flush=True)
     http.serve_forever()
