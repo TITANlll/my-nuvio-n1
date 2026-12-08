@@ -379,6 +379,35 @@ def selector_order(streams):
         return (len(SELECTOR_GROUPS), 0, 0)
     return sorted(streams, key=rank)
 
+# Additional browse views reuse existing verified IDs and the current selector.
+# No playback source is changed; existing direct entries keep their original status.
+CHANNEL_PREFIX = "n1channel:"
+TOPIC_VIEWS = (
+    ("gulf-middle-east", "Gulf & Middle East", set(SELECTOR_GROUPS[6] + SELECTOR_GROUPS[7] + SELECTOR_GROUPS[8])),
+    ("food-cooking", "Food & Cooking", {"tv5mondechefs", "kfoodbycjenm", "themarthastewartchannel", "jordankitchen"}),
+    ("travel-lifestyle", "Travel & Lifestyle", {"tastemadetravel", "journytv", "pbstravel", "xplore", "localish", "maldivestv", "travelxpfrance", "yichangtravellife", "jordantourism", "tv5mondestyle"}),
+    ("nature-wildlife", "Nature & Wildlife", {"naturetimefrance", "earthtouch", "wildearth", "outsidetv"}),
+    ("science-technology", "Science, Technology & Documentaries", {"asharqdiscovery", "asharqdocumentary", "cgtndocumentary", "nhkworldjapan"}),
+    ("movies-drama", "Movies & Drama", {"mbc2", "mbc4", "mbcaction", "mbcmax", "mbcdrama", "mbcplusdrama", "mbcbollywood", "mbcmasrdrama", "rotanacinemaksa", "rotanacinemaegypt", "rotanadrama", "rotanaclassic", "rotanacomedy", "rotanaaflamplus", "jordandrama", "atv", "kanald", "showturk", "tf1seriesfilms"}),
+    ("turkish-tv", "Turkish TV", {"atv", "kanald", "showturk"}),
+    ("french-tv", "French-language TV", {"france3", "bfmtv", "tf1seriesfilms", "tv5mondechefs", "tv5mondestyle", "travelxpfrance", "naturetimefrance", "gullifrench"}),
+    ("spanish-tv", "Spanish-language TV", {"canal24horas", "canalsurandalucia", "clanspanish"}),
+)
+TOPIC_KEYS = {identifier: keys for identifier, _, keys in TOPIC_VIEWS}
+
+def topic_entries(hd, streams, keys):
+    entries = {}
+    for identifier, (meta, _) in hd.items():
+        slug = hd_catalog.key(meta["name"])
+        if slug in keys:
+            entries.setdefault(slug, meta)
+    for stream in streams:
+        slug = hd_catalog.key(stream["name"])
+        if slug in keys and slug not in entries:
+            entries[slug] = {"id": CHANNEL_PREFIX + slug, "type": "tv",
+                             "name": stream["name"], "posterShape": "landscape"}
+    return sorted(entries.values(), key=lambda m: m["name"].casefold())
+
 def route(path, token, channels, hd=None, base=""):
     hd = hd or {}
     if path == "/health":
@@ -410,7 +439,25 @@ def route(path, token, channels, hd=None, base=""):
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
             "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.22", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.4.23", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}, *[{"type": "tv", "id": identifier, "name": title, "showInHome": False} for identifier, title, _ in TOPIC_VIEWS]]}
+    if endpoint.startswith("catalog/tv/") and endpoint.endswith(".json"):
+        identifier = endpoint[len("catalog/tv/"):-len(".json")]
+        if identifier in TOPIC_KEYS:
+            streams = route(f"/{token}/stream/tv/{ITEM}.json", token, channels, hd, base)[1]["streams"]
+            return 200, {"metas": topic_entries(hd, streams, TOPIC_KEYS[identifier])}
+    for prefix in ("meta/tv/", "stream/tv/"):
+        if endpoint.startswith(prefix + CHANNEL_PREFIX) and endpoint.endswith(".json"):
+            slug = endpoint[len(prefix + CHANNEL_PREFIX):-len(".json")]
+            if not any(slug in keys for keys in TOPIC_KEYS.values()):
+                return 404, {"error": "Not found"}
+            streams = route(f"/{token}/stream/tv/{ITEM}.json", token, channels, hd, base)[1]["streams"]
+            matches = [s for s in streams if hd_catalog.key(s["name"]) == slug]
+            if not matches:
+                return 404, {"error": "Not found"}
+            if prefix == "stream/tv/":
+                return 200, {"streams": matches}
+            return 200, {"meta": {"id": CHANNEL_PREFIX + slug, "type": "tv",
+                                  "name": matches[0]["name"], "posterShape": "landscape"}}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + MBC_CATALOG + ".json":
