@@ -3,9 +3,12 @@ import hmac
 import json
 import os
 import re
+import struct
+import zlib
 from private_tv.saudi_hd import CANDIDATES, expand
 from private_tv import hd_catalog
 from private_tv.live_artwork import poster_png
+from private_tv.channel_artwork import compact_logo
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, unquote
@@ -415,7 +418,35 @@ def topic_entries(hd, streams, keys):
                              "name": stream["name"], "posterShape": "landscape"}
     return sorted(entries.values(), key=lambda m: m["name"].casefold())
 
+CHANNEL_LOGOS = {hd_catalog.key(row["name"]): row["logo"] for row in hd_catalog.LINEUP if row.get("logo")}
+COMPACT_ARTWORK = "/artwork/channel-v1/"
+
+def compact_meta(meta, base):
+    slug = hd_catalog.key(meta.get("name", ""))
+    if not base or slug not in CHANNEL_LOGOS:
+        return meta
+    url = base.rstrip("/") + COMPACT_ARTWORK + slug + ".png"
+    return dict(meta, poster=url, logo=url, posterShape="landscape")
+
 def route(path, token, channels, hd=None, base=""):
+    if path.startswith(COMPACT_ARTWORK) and path.endswith(".png"):
+        slug = path[len(COMPACT_ARTWORK):-4]
+        source = CHANNEL_LOGOS.get(slug)
+        if not source:
+            return 404, {"error": "Not found"}
+        try:
+            return 200, compact_logo(source)
+        except (OSError, ValueError, TypeError, OverflowError, zlib.error, struct.error):
+            return 302, {"location": source}
+    status, payload = _route(path, token, channels, hd, base)
+    if status == 200 and isinstance(payload, dict):
+        if "metas" in payload:
+            payload = dict(payload, metas=[compact_meta(m, base) for m in payload["metas"]])
+        elif "meta" in payload:
+            payload = dict(payload, meta=compact_meta(payload["meta"], base))
+    return status, payload
+
+def _route(path, token, channels, hd=None, base=""):
     hd = hd or {}
     if path == "/health":
         return 200, {"ok": True}
@@ -446,7 +477,7 @@ def route(path, token, channels, hd=None, base=""):
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
             "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.24", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}, *[{"type": "tv", "id": identifier, "name": title, "showInHome": False} for identifier, title, _ in TOPIC_VIEWS]]}
+        return 200, {"id": ADDON_ID, "version": "2.4.25", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}, *[{"type": "tv", "id": identifier, "name": title, "showInHome": False} for identifier, title, _ in TOPIC_VIEWS]]}
     if endpoint.startswith("catalog/tv/") and endpoint.endswith(".json"):
         identifier = endpoint[len("catalog/tv/"):-len(".json")]
         if identifier in TOPIC_KEYS:
