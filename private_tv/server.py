@@ -225,8 +225,10 @@ def build_uae(checker=hd_catalog.hd_master):
 INTERNATIONAL_CATALOG = "international-hd"
 INTERNATIONAL_PREFIX = "n1international:"
 NEWS_CATALOG = "international-news-hd"
-NEWS_NAMES = {"France 24 English", "France 24 Arabic", "DW English", "DW Arabic", "Al Jazeera English", "NBC News NOW", "NHK World Japan", "Medi 1 Arabic"}
+NEWS_NAMES = {"CBS News 24/7", "France 24 English", "France 24 Arabic", "DW English", "DW Arabic", "Al Jazeera English", "NBC News NOW", "NHK World Japan", "Medi 1 Arabic"}
 INTERNATIONAL_SOURCES = (
+    ("CBS News 24/7", "https://cbsn-us.cbsnstream.cbsnews.com/out/v1/55a8648e8f134e82a470f83d562deeca/master.m3u8"),
+    ("CBS News 24/7", "https://cbsn-us-vtt.cbsnstream.cbsnews.com/out/v1/ef868690d34144509eda696884bf1619/master.m3u8"),
     ("France 24 English", "https://live.france24.com/hls/live/2037218-b/F24_EN_HI_HLS/master_5000.m3u8"),
     ("France 24 English", "https://live.france24.com/hls/live/2037218/F24_EN_HI_HLS/master_5000.m3u8"),
     ("France 24 Arabic", "https://live.france24.com/hls/live/2037222-b/F24_AR_HI_HLS/master_5000.m3u8"),
@@ -293,7 +295,7 @@ SELECTOR_GROUPS = (
     ("sauditv", "sbc", "qurantv", "sunnahtv", "alekhbariya", "thikrayat", "saudinow", "althaqafiya", "iqraa"),
     ("mbc1", "mbc2", "mbc3", "mbc4", "mbc5", "mbcaction", "mbcmax", "mbcdrama", "mbcplusdrama", "mbcbollywood", "mbcmasr", "mbcmasr2", "mbcmasrdrama", "mbciraq", "mbcpersia", "wanasah"),
     ("rotanakhalijia", "rotanacinemaksa", "rotanadrama", "rotanacomedy", "rotanaclassic", "rotanacinemaegypt", "rotanaaflamplus", "rotanaplus", "rotanamusic", "rotanaclip", "rotanakids", "lbc", "alresalah"),
-    ("alarabiya", "alhadath", "asharqnews", "aljazeera", "aljazeeraarabic", "aljazeeramubasher", "alaraby", "skynewsarabia", "alarabiyaenglish", "medi1arabic", "france24arabic", "dwarabic", "cgtnarabic", "aljazeeraenglish", "dwenglish", "france24english", "bbcnews", "cnn", "skynews", "nbcnewsnow", "nhkworldjapan"),
+    ("alarabiya", "alhadath", "asharqnews", "aljazeera", "aljazeeraarabic", "aljazeeramubasher", "alaraby", "skynewsarabia", "alarabiyaenglish", "medi1arabic", "france24arabic", "dwarabic", "cgtnarabic", "aljazeeraenglish", "dwenglish", "france24english", "bbcnews", "cnn", "skynews", "nbcnewsnow", "cbsnews247", "nhkworldjapan"),
     ("asharqbloomberg", "alarabiyabusiness", "cnbcarabia", "bloombergtvplus", "bloombergoriginals", "yahoofinance", "cnbc"),
     ("asharqdiscovery", "asharqdocumentary", "cgtndocumentary", "tv5mondechefs"),
     ("dubaitv", "samadubai", "dubaione", "dubaizaman", "abudhabitv", "abudhabi", "aloula", "emarat", "sharjahtv", "sharjah2", "alwoustatv", "alsharqiyafromkalba", "ajmantv", "fujairahtv"),
@@ -362,7 +364,7 @@ def route(path, token, channels, hd=None, base=""):
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
             "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.10", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.4.11", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + MBC_CATALOG + ".json":
