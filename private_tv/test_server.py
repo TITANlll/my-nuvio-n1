@@ -209,7 +209,7 @@ hd.m3u8
 
     def test_international_catalog_validates_and_deduplicates(self):
         from private_tv.server import build_international, INTERNATIONAL_CATALOG, INTERNATIONAL_SOURCES, INTERNATIONAL_PREFIX
-        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 21)
+        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 23)
         self.assertTrue({"ATV", "Kanal D", "Show Turk"}.issubset({name for name, _ in INTERNATIONAL_SOURCES}))
         self.assertFalse(any("TRT" in name for name, _ in INTERNATIONAL_SOURCES))
         self.assertEqual(build_international(lambda url: None), {})
@@ -365,4 +365,16 @@ hd.m3u8
         status, result = route(path, key, [], entries)
         self.assertEqual(status, 200)
         self.assertEqual({m["name"] for m in result["metas"]}, {"BFMTV", "Canal 24 Horas"})
+        self.assertEqual(route(path, key, [], {})[1]["metas"], [])
+
+    def test_culture_channels_only_visible_when_validated(self):
+        from private_tv.server import build_international, INTERNATIONAL_SOURCES, INTERNATIONAL_CATALOG
+        selected = {url for name, url in INTERNATIONAL_SOURCES if name in {"France 3", "Canal Sur Andalucia"}}
+        self.assertEqual(len(selected), 2)
+        entries = build_international(lambda url: url in selected)
+        key = "x" * 40
+        path = "/" + key + "/catalog/tv/" + INTERNATIONAL_CATALOG + ".json"
+        status, result = route(path, key, [], entries)
+        self.assertEqual(status, 200)
+        self.assertEqual({m["name"] for m in result["metas"]}, {"France 3", "Canal Sur Andalucia"})
         self.assertEqual(route(path, key, [], {})[1]["metas"], [])
