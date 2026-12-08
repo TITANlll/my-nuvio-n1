@@ -209,7 +209,7 @@ hd.m3u8
 
     def test_international_catalog_validates_and_deduplicates(self):
         from private_tv.server import build_international, INTERNATIONAL_CATALOG, INTERNATIONAL_SOURCES, INTERNATIONAL_PREFIX
-        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 35)
+        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 42)
         self.assertTrue({"ATV", "Kanal D", "Show Turk"}.issubset({name for name, _ in INTERNATIONAL_SOURCES}))
         self.assertFalse(any("TRT" in name for name, _ in INTERNATIONAL_SOURCES))
         self.assertEqual(build_international(lambda url: None), {})
@@ -402,3 +402,16 @@ hd.m3u8
         status, result = route(path, key, [], entries)
         self.assertEqual(status, 200)
         self.assertEqual({m["name"] for m in result["metas"]}, requested - {"Xplore"})
+
+    def test_us_lifestyle_catalog_requires_validation(self):
+        from private_tv.server import build_international, INTERNATIONAL_SOURCES, WORLD_LIFE_CATALOG
+        requested = {"Home.Made.Nation", "Homeful", "Tastemade Home", "Tastemade Travel", "The Design Network", "The Martha Stewart Channel", "This Old House Makers"}
+        sources = dict(INTERNATIONAL_SOURCES)
+        self.assertTrue(requested.issubset(sources))
+        approved = requested - {"Homeful"}
+        entries = build_international(lambda url: url in {sources[name] for name in approved})
+        key = "x" * 40
+        path = "/" + key + "/catalog/tv/" + WORLD_LIFE_CATALOG + ".json"
+        status, result = route(path, key, [], entries)
+        self.assertEqual(status, 200)
+        self.assertEqual({m["name"] for m in result["metas"]}, approved)
