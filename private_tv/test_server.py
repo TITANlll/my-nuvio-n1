@@ -209,7 +209,7 @@ hd.m3u8
 
     def test_international_catalog_validates_and_deduplicates(self):
         from private_tv.server import build_international, INTERNATIONAL_CATALOG, INTERNATIONAL_SOURCES, INTERNATIONAL_PREFIX
-        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 29)
+        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 35)
         self.assertTrue({"ATV", "Kanal D", "Show Turk"}.issubset({name for name, _ in INTERNATIONAL_SOURCES}))
         self.assertFalse(any("TRT" in name for name, _ in INTERNATIONAL_SOURCES))
         self.assertEqual(build_international(lambda url: None), {})
@@ -389,3 +389,16 @@ hd.m3u8
         self.assertEqual(status, 200)
         self.assertEqual({m["name"] for m in result["metas"]}, {"Travelxp France", "NHK World Japan"})
         self.assertEqual(route(path, key, [], {})[1]["metas"], [])
+
+    def test_world_life_expansion_filters_verified_sources(self):
+        from private_tv.server import build_international, INTERNATIONAL_SOURCES, WORLD_LIFE_CATALOG
+        requested = {"JOURNY TV", "PBS Travel", "Xplore", "K Food by CJ ENM", "Localish", "Maldives TV"}
+        sources = dict(INTERNATIONAL_SOURCES)
+        self.assertTrue(requested.issubset(sources))
+        accepted = {sources[name] for name in requested - {"Xplore"}}
+        entries = build_international(lambda url: url in accepted)
+        key = "x" * 40
+        path = "/" + key + "/catalog/tv/" + WORLD_LIFE_CATALOG + ".json"
+        status, result = route(path, key, [], entries)
+        self.assertEqual(status, 200)
+        self.assertEqual({m["name"] for m in result["metas"]}, requested - {"Xplore"})
