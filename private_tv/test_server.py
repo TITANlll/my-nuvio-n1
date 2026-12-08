@@ -331,3 +331,14 @@ hd.m3u8
         self.assertEqual([m["name"] for m in route(path + "catalog/tv/" + NEWS_CATALOG + ".json", key, [], entries)[1]["metas"]], ["CBS News 24/7"])
         self.assertEqual(route(path + "stream/tv/n1private:tv.json", key, [], entries)[1]["streams"][0]["url"], sources[0])
         self.assertEqual(route(path + "catalog/tv/" + NEWS_CATALOG + ".json", key, [], {})[1]["metas"], [])
+
+    def test_cheddar_news_only_visible_when_validated(self):
+        from private_tv.server import build_economy, ECONOMY_SOURCES, ECONOMY_CATALOG
+        source = dict(ECONOMY_SOURCES)["Cheddar News"]
+        self.assertEqual(source, "https://hls.livecdn.io/cheddar.com/cheddar/playlist.m3u8")
+        entries = build_economy(lambda url: url == source)
+        key = "x" * 40
+        path = "/" + key + "/"
+        self.assertEqual([m["name"] for m in route(path + "catalog/tv/" + ECONOMY_CATALOG + ".json", key, [], entries)[1]["metas"]], ["Cheddar News"])
+        self.assertEqual(route(path + "stream/tv/n1private:tv.json", key, [], entries)[1]["streams"][0]["url"], source)
+        self.assertEqual(route(path + "catalog/tv/" + ECONOMY_CATALOG + ".json", key, [], {})[1]["metas"], [])
