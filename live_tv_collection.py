@@ -10,6 +10,30 @@ CATALOG = "saudi-live"
 ITEM = "n1live:tv"
 PRIVATE_ADDON_ID = "com.n1.private.live"
 PRIVATE_CATALOG = "private-live"
+PRIVATE_CATALOGS = (
+    "private-live",
+    "saudi-arabia-hd",
+    "gulf-middle-east",
+    "uae-hd",
+    "international-news-hd",
+    "business-economy",
+    "architecture-design-hd",
+    "food-cooking",
+    "travel-lifestyle",
+    "nature-wildlife",
+    "science-technology",
+    "movies-drama",
+    "sports-hd",
+    "turkish-tv",
+    "french-tv",
+    "spanish-tv",
+    "kids-languages-hd",
+    "international-hd",
+    "mbc-hd",
+    "aloula-live",
+    "world-life-nature-hd",
+    "drama-romance-hd",
+)
 MIN_DIRECT = 39
 PRESETS = ("nuvio-collections.json", "nuvio-collections-streaming.json")
 
@@ -74,10 +98,12 @@ def install(root=Path("site"), loader=read_remote):
             raise ValueError("Expected one TV folder per streaming preset")
         for field in ("catalogSources", "sources"):
             sources = folders[0][field]
-            if len(sources) != 1 or (sources[0].get("type"), sources[0].get("catalogId")) not in (("tv", CATALOG), ("tv", PRIVATE_CATALOG)):
+            if not sources or (sources[0].get("type"), sources[0].get("catalogId")) not in (("tv", CATALOG), ("tv", PRIVATE_CATALOG)):
                 raise ValueError("Unexpected TV folder source")
-            sources[0]["addonId"] = PRIVATE_ADDON_ID
-            sources[0]["catalogId"] = PRIVATE_CATALOG
+            if any(s.get("type") != "tv" or s.get("addonId") != PRIVATE_ADDON_ID or s.get("catalogId") not in PRIVATE_CATALOGS for s in sources[1:]):
+                raise ValueError("Unexpected additional TV folder source")
+            template = dict(sources[0], addonId=PRIVATE_ADDON_ID)
+            folders[0][field] = [dict(template, catalogId=identifier) for identifier in PRIVATE_CATALOGS]
         updated[filename] = collections
     status = json.loads((root / "status.json").read_text())
     status["live_tv"] = {"direct": direct, "experimental": experimental, "source": UPSTREAM,
