@@ -226,6 +226,8 @@ def build_uae(checker=hd_catalog.hd_master):
 INTERNATIONAL_CATALOG = "international-hd"
 INTERNATIONAL_PREFIX = "n1international:"
 NEWS_CATALOG = "international-news-hd"
+DRAMA_CATALOG = "drama-romance-hd"
+DRAMA_NAMES = {"ATV", "Kanal D", "Show Turk", "TF1 Series Films"}
 NEWS_NAMES = {"CBS News 24/7", "France 24 English", "France 24 Arabic", "DW English", "DW Arabic", "Al Jazeera English", "NBC News NOW", "NHK World Japan", "Medi 1 Arabic"}
 INTERNATIONAL_SOURCES = (
     ("CBS News 24/7", "https://cbsn-us.cbsnstream.cbsnews.com/out/v1/55a8648e8f134e82a470f83d562deeca/master.m3u8"),
@@ -248,6 +250,7 @@ INTERNATIONAL_SOURCES = (
     ("ATV", "https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/atv/atv_1080p.m3u8"),
     ("Kanal D", "https://demiroren.daioncdn.net/kanald/kanald.m3u8?app=kanald_web&ce=3"),
     ("Show Turk", "https://rmtftbjlne.turknet.ercdn.net/bpeytmnqyp/showturk/showturk.m3u8"),
+    ("TF1 Series Films", "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/tf1_series_films/live.livx/playlist.m3u8"),
     ("MTV Lebanon", "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/mtv_lebanon/live.livx/playlist.m3u8"),
     ("Medi 1 Arabic", "https://cdn.live.easybroadcast.io/abr_corp/83_medi1tv-arabic_g90v4ec/playlist.m3u8"),
     ("NBC News NOW", "https://d1bl6tskrpq9ze.cloudfront.net/hls/master.m3u8?ads.xumo_channelId=99984003"),
@@ -309,7 +312,7 @@ SELECTOR_GROUPS = (
     ("kuwaittv1", "kuwaittv2", "kuwaitalarabi", "kuwaitethraa", "bahraintv", "bahraininternational", "bahrainquran", "qatartv", "qatartv1", "qatartv2", "alrayyan", "omantv", "omanculture"),
     ("roya", "jordantv", "ammantv", "jordandrama", "jordancomedy", "jordanarchive", "jordankitchen", "jordantourism", "jordansongs", "iraqia", "mtvlebanon"),
     ("ksasports1", "ksasports2", "ksasports3", "thmanyah1", "thmanyah2", "thmanyah3", "sscnews", "24sports", "alkass1", "alkass2", "alkass3", "alkass4", "dubaisports1", "dubaisports2", "dubairacing1", "dubairacing2", "bahrainsports1"),
-    ("atv", "kanald", "showturk"),
+    ("atv", "kanald", "showturk", "tf1seriesfilms"),
     ("gullifrench", "clanspanish"),
 )
 SELECTOR_RANK = {name: (group, order) for group, names in enumerate(SELECTOR_GROUPS) for order, name in enumerate(names)}
@@ -372,7 +375,7 @@ def route(path, token, channels, hd=None, base=""):
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
             "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.15", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.4.16", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + MBC_CATALOG + ".json":
@@ -387,6 +390,9 @@ def route(path, token, channels, hd=None, base=""):
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(UAE_PREFIX)]}
     if endpoint == "catalog/tv/" + INTERNATIONAL_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(INTERNATIONAL_PREFIX)]}
+    if endpoint == "catalog/tv/" + DRAMA_CATALOG + ".json":
+        return 200, {"metas": [meta for identifier, (meta, _) in hd.items()
+                               if identifier.startswith(INTERNATIONAL_PREFIX) and meta["name"] in DRAMA_NAMES]}
     if endpoint == "catalog/tv/" + NEWS_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items()
                                if identifier.startswith(INTERNATIONAL_PREFIX) and meta["name"] in NEWS_NAMES]}
