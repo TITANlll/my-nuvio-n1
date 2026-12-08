@@ -415,3 +415,25 @@ hd.m3u8
         status, result = route(path, key, [], entries)
         self.assertEqual(status, 200)
         self.assertEqual({m["name"] for m in result["metas"]}, approved)
+
+    def test_topic_catalogs_preserve_selector_and_existing_ids(self):
+        from private_tv.server import TOPIC_VIEWS, CHANNEL_PREFIX, INTERNATIONAL_PREFIX
+        token = "x" * 40
+        base = "https://example.org"
+        original = {"name": "Bahrain TV", "title": "Bahrain TV", "url": base + "/bahrain.m3u8"}
+        cooking = {"name": "TV5MONDE Chefs", "url": base + "/chefs.m3u8"}
+        identifier = INTERNATIONAL_PREFIX + "tv5mondechefs"
+        hd = {identifier: ({"id": identifier, "type": "tv", "name": "TV5MONDE Chefs"}, cooking["url"])}
+        def read(endpoint):
+            return route("/" + token + "/" + endpoint, token, [original, cooking], hd, base)
+        manifest = read("manifest.json")[1]
+        self.assertTrue({i for i, _, _ in TOPIC_VIEWS}.issubset({x["id"] for x in manifest["catalogs"]}))
+        self.assertIn(CHANNEL_PREFIX, manifest["resources"][1]["idPrefixes"])
+        self.assertEqual(read("catalog/tv/gulf-middle-east.json")[1]["metas"][0]["id"], CHANNEL_PREFIX + "bahraintv")
+        self.assertEqual(read("stream/tv/" + CHANNEL_PREFIX + "bahraintv.json")[1]["streams"], [original])
+        self.assertEqual(read("meta/tv/" + CHANNEL_PREFIX + "bahraintv.json")[1]["meta"]["name"], "Bahrain TV")
+        self.assertEqual(read("catalog/tv/food-cooking.json")[1]["metas"], [hd[identifier][0]])
+        self.assertEqual(read("catalog/tv/nature-wildlife.json")[1]["metas"], [])
+        self.assertCountEqual(read("stream/tv/n1private:tv.json")[1]["streams"], [original, cooking])
+        self.assertEqual(route("/wrong/catalog/tv/gulf-middle-east.json", token, [original], hd)[0], 404)
+        self.assertEqual(read("stream/tv/" + CHANNEL_PREFIX + "unknown.json")[0], 404)
