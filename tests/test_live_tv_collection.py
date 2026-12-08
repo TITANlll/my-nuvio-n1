@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from live_tv_collection import install, validate, ITEM, UPSTREAM, PRESETS, ADDON_ID, PRIVATE_ADDON_ID, PRIVATE_CATALOG
+from live_tv_collection import install, validate, ITEM, UPSTREAM, PRESETS, ADDON_ID, PRIVATE_ADDON_ID, PRIVATE_CATALOG, PRIVATE_CATALOGS
 
 class LiveTVCollectionTests(unittest.TestCase):
     def documents(self):
@@ -31,6 +31,8 @@ class LiveTVCollectionTests(unittest.TestCase):
                 for field in ("sources", "catalogSources"):
                     self.assertEqual(folder[field][0]["addonId"], PRIVATE_ADDON_ID)
                     self.assertEqual(folder[field][0]["catalogId"], PRIVATE_CATALOG)
+                    self.assertEqual(tuple(s["catalogId"] for s in folder[field]), PRIVATE_CATALOGS)
+                    self.assertTrue(all(s["addonId"] == PRIVATE_ADDON_ID for s in folder[field]))
 
     def test_incomplete_snapshot_rejected(self):
         catalog, detail, streams = self.documents()
