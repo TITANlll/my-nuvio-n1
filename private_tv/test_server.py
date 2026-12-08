@@ -437,3 +437,38 @@ hd.m3u8
         self.assertCountEqual(read("stream/tv/n1private:tv.json")[1]["streams"], [original, cooking])
         self.assertEqual(route("/wrong/catalog/tv/gulf-middle-east.json", token, [original], hd)[0], 404)
         self.assertEqual(read("stream/tv/" + CHANNEL_PREFIX + "unknown.json")[0], 404)
+
+    def test_compact_channel_artwork(self):
+        import struct
+        import zlib
+        from unittest.mock import patch
+        from private_tv.live_artwork import chunk
+        from private_tv.channel_artwork import normalize, decode_png
+        from private_tv.server import CHANNEL_LOGOS, COMPACT_ARTWORK
+        from private_tv import hd_catalog
+        raw = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 1, 8, 6, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(b"\x00" + bytes([255, 0, 0, 255])*2)) + chunk(b"IEND", b""))
+        png = normalize(raw)
+        w, h, rgba = decode_png(png)
+        self.assertEqual((w, h), (640, 360))
+        self.assertEqual(rgba[3], 0)
+        self.assertEqual(rgba[(180*w+320)*4:(180*w+320)*4+4], bytes([255,0,0,255]))
+        self.assertEqual(sum(a > 0 for a in rgba[3::4]), 384*192)
+        token = "x"*40
+        base = "https://example.org"
+        slug = hd_catalog.PREFIX + "mbc1"
+        source = base + "/live.m3u8"
+        original = {"id": slug, "name": "MBC 1", "type": "tv", "genres": ["MBC Group"]}
+        hd = {slug: (original, source)}
+        status, data = route("/"+token+"/catalog/tv/mbc-hd.json",token,[],hd,base)
+        url = base + COMPACT_ARTWORK + "mbc1.png"
+        self.assertEqual(status, 200)
+        self.assertEqual(data["metas"][0]["poster"], url)
+        self.assertEqual(data["metas"][0]["logo"], url)
+        self.assertNotIn("poster", original)
+        self.assertEqual(route("/"+token+"/meta/tv/"+slug+".json",token,[],hd,base)[1]["meta"],data["metas"][0])
+        with patch("private_tv.server.compact_logo", return_value=png):
+            self.assertEqual(route(COMPACT_ARTWORK+"mbc1.png","",[]), (200,png))
+        with patch("private_tv.server.compact_logo", side_effect=ValueError("Unavailable")):
+            self.assertEqual(route(COMPACT_ARTWORK+"mbc1.png","",[]), (302,{"location":CHANNEL_LOGOS["mbc1"]}))
+        self.assertEqual(route(COMPACT_ARTWORK+"unknown.png","",[])[0],404)
