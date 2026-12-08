@@ -9,7 +9,7 @@ import re
 from urllib.parse import quote
 from urllib.request import urlopen
 from browse_catalogs import BROWSE_GROUPS, BROWSE_PAGE_SIZE
-from live_tv_collection import ITEM as LIVE_TV_ITEM, CATALOG as LIVE_TV_CATALOG, validate as validate_live_tv, PRIVATE_ADDON_ID, PRIVATE_CATALOG
+from live_tv_collection import ITEM as LIVE_TV_ITEM, CATALOG as LIVE_TV_CATALOG, validate as validate_live_tv, PRIVATE_ADDON_ID, PRIVATE_CATALOG, PRIVATE_CATALOGS
 from generate import COLLECTION_NETWORKS, COLLECTION_PRESETS, ROOT, collection_network
 
 
@@ -140,7 +140,7 @@ def verify(base, expected_version=None):
                     raise ValueError('TV collection tile missing')
                 for field in ('catalogSources', 'sources'):
                     sources = folders[0][field]
-                    if len(sources) != 1 or (sources[0].get('addonId'), sources[0].get('type'), sources[0].get('catalogId')) != (PRIVATE_ADDON_ID, 'tv', PRIVATE_CATALOG):
+                    if [(s.get('addonId'), s.get('type'), s.get('catalogId')) for s in sources] != [(PRIVATE_ADDON_ID, 'tv', identifier) for identifier in PRIVATE_CATALOGS]:
                         raise ValueError('TV collection not linked to private TV-P addon')
             continue
         if key in seen or key[0] not in (('movie', 'series', 'tv') if network == 'shahid' else ('movie', 'series')):
