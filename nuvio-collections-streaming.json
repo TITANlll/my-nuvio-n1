@@ -541,18 +541,18 @@
         "tileShape": "LANDSCAPE",
         "catalogSources": [
           {
-            "addonId": "com.n1.saudi-live",
+            "addonId": "com.n1.private.live",
             "type": "tv",
-            "catalogId": "saudi-live",
+            "catalogId": "private-live",
             "genre": null
           }
         ],
         "sources": [
           {
             "provider": "addon",
-            "addonId": "com.n1.saudi-live",
+            "addonId": "com.n1.private.live",
             "type": "tv",
-            "catalogId": "saudi-live",
+            "catalogId": "private-live",
             "genre": "None"
           }
         ]

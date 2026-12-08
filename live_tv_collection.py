@@ -8,6 +8,8 @@ UPSTREAM = "https://n1-live-tv.onrender.com/saudi-live"
 ADDON_ID = "com.mynuvio.buildn1"
 CATALOG = "saudi-live"
 ITEM = "n1live:tv"
+PRIVATE_ADDON_ID = "com.n1.private.live"
+PRIVATE_CATALOG = "private-live"
 MIN_DIRECT = 39
 PRESETS = ("nuvio-collections.json", "nuvio-collections-streaming.json")
 
@@ -72,9 +74,10 @@ def install(root=Path("site"), loader=read_remote):
             raise ValueError("Expected one TV folder per streaming preset")
         for field in ("catalogSources", "sources"):
             sources = folders[0][field]
-            if len(sources) != 1 or (sources[0].get("type"), sources[0].get("catalogId")) != ("tv", CATALOG):
+            if len(sources) != 1 or (sources[0].get("type"), sources[0].get("catalogId")) not in (("tv", CATALOG), ("tv", PRIVATE_CATALOG)):
                 raise ValueError("Unexpected TV folder source")
-            sources[0]["addonId"] = ADDON_ID
+            sources[0]["addonId"] = PRIVATE_ADDON_ID
+            sources[0]["catalogId"] = PRIVATE_CATALOG
         updated[filename] = collections
     status = json.loads((root / "status.json").read_text())
     status["live_tv"] = {"direct": direct, "experimental": experimental, "source": UPSTREAM,
