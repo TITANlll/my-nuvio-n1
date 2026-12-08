@@ -209,7 +209,7 @@ hd.m3u8
 
     def test_international_catalog_validates_and_deduplicates(self):
         from private_tv.server import build_international, INTERNATIONAL_CATALOG, INTERNATIONAL_SOURCES, INTERNATIONAL_PREFIX
-        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 13)
+        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 14)
         self.assertFalse(any("TRT" in name for name, _ in INTERNATIONAL_SOURCES))
         self.assertEqual(build_international(lambda url: None), {})
         source = dict(INTERNATIONAL_SOURCES)["Bloomberg Originals"]
@@ -320,3 +320,14 @@ hd.m3u8
             "Sharjah TV", "Bahrain TV", "Roya", "Al Kass 1", "Gulli (French)",
             "Clan (Spanish)", "Unknown"])
         self.assertCountEqual([s["url"] for s in ordered], [s["url"] for s in streams])
+
+    def test_cbs_news_only_visible_when_validated(self):
+        from private_tv.server import build_international, INTERNATIONAL_SOURCES, NEWS_CATALOG
+        sources = [url for name, url in INTERNATIONAL_SOURCES if name == "CBS News 24/7"]
+        self.assertEqual(len(sources), 2)
+        entries = build_international(lambda url: url == sources[0])
+        key = "x" * 40
+        path = "/" + key + "/"
+        self.assertEqual([m["name"] for m in route(path + "catalog/tv/" + NEWS_CATALOG + ".json", key, [], entries)[1]["metas"]], ["CBS News 24/7"])
+        self.assertEqual(route(path + "stream/tv/n1private:tv.json", key, [], entries)[1]["streams"][0]["url"], sources[0])
+        self.assertEqual(route(path + "catalog/tv/" + NEWS_CATALOG + ".json", key, [], {})[1]["metas"], [])
