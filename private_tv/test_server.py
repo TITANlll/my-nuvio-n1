@@ -209,7 +209,8 @@ hd.m3u8
 
     def test_international_catalog_validates_and_deduplicates(self):
         from private_tv.server import build_international, INTERNATIONAL_CATALOG, INTERNATIONAL_SOURCES, INTERNATIONAL_PREFIX
-        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 16)
+        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 18)
+        self.assertTrue({"ATV", "Kanal D", "Show Turk"}.issubset({name for name, _ in INTERNATIONAL_SOURCES}))
         self.assertFalse(any("TRT" in name for name, _ in INTERNATIONAL_SOURCES))
         self.assertEqual(build_international(lambda url: None), {})
         source = dict(INTERNATIONAL_SOURCES)["Bloomberg Originals"]
