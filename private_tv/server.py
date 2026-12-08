@@ -229,10 +229,17 @@ NEWS_CATALOG = "international-news-hd"
 DRAMA_CATALOG = "drama-romance-hd"
 WORLD_LIFE_CATALOG = "world-life-nature-hd"
 DESIGN_CATALOG = "architecture-design-hd"
-DESIGN_NAMES = {"The Design Network", "Homeful", "Tastemade Home", "Home.Made.Nation", "This Old House Makers", "TV5MONDE Style", "Architectural Digest", "NBC LX Home", "BBC Home & Garden"}
+DESIGN_NAMES = {"The Design Network", "Homeful", "Tastemade Home", "Home.Made.Nation", "This Old House Makers", "TV5MONDE Style", "Architectural Digest", "NBC LX Home", "BBC Home & Garden", "LUXE.TV"}
 # Public FAST distribution candidates; the existing clear HD/audio/segment check
 # gates admission. No proxy, region override or credentials are used.
 DESIGN_SOURCES = (
+    # Publicly listed FAST distribution alternatives, gated by normal direct access.
+    ("The Design Network", "https://thedesignnetwork-pluto.amagi.tv/playlist.m3u8"),
+    ("Homeful", "https://homeful-roku.amagi.tv/playlist.m3u8"),
+    ("Homeful", "https://bam-homeful-usa-lg-us.amagi.tv/playlist.m3u8"),
+    ("Tastemade Home", "https://amg00047-tastemade-amg00047c2-cineverse-us-1357.playouts.now.amagi.tv/playlist/amg00047-tastemadefast-tastemadehome-cineverseus/playlist.m3u8"),
+    ("TV5MONDE Style", "https://ott.tv5monde.com/Content/HLS/Live/channel(style1)/index.m3u8"),
+    ("LUXE.TV", "https://alchimie-luxe-1-fr.samsung.wurl.com/manifest/playlist.m3u8"),
     ("Architectural Digest", "https://dai2.xumo.com/amagi_hls_data_xumo1212A-redboxarchitecturaldigest/CDN/playlist.m3u8"),
     ("NBC LX Home", "https://nbculocallive.akamaized.net/hls/live/2037096/lx/use1.m3u8"),
     ("BBC Home & Garden", "https://dbrb49pjoymg4.cloudfront.net/10001/99951178/hls/playlist.m3u8"),
@@ -439,7 +446,7 @@ def route(path, token, channels, hd=None, base=""):
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
             "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.23", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}, *[{"type": "tv", "id": identifier, "name": title, "showInHome": False} for identifier, title, _ in TOPIC_VIEWS]]}
+        return 200, {"id": ADDON_ID, "version": "2.4.24", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}, *[{"type": "tv", "id": identifier, "name": title, "showInHome": False} for identifier, title, _ in TOPIC_VIEWS]]}
     if endpoint.startswith("catalog/tv/") and endpoint.endswith(".json"):
         identifier = endpoint[len("catalog/tv/"):-len(".json")]
         if identifier in TOPIC_KEYS:
@@ -647,6 +654,9 @@ if __name__ == "__main__":
                 international = build_international()
                 http.hd = {**http.hd, **international}
                 print("International HD catalog:", ", ".join(m["name"] for m, _ in international.values()), flush=True)
+                admitted = {m["name"] for m, _ in international.values()}
+                print("Design HD passed:", ", ".join(sorted(DESIGN_NAMES & admitted)), flush=True)
+                print("Design HD not validated:", ", ".join(sorted(DESIGN_NAMES - admitted)), flush=True)
             except (OSError, ValueError, TypeError):
                 print("International catalog unavailable; existing catalogs unchanged", flush=True)
         # Run after existing catalog loads to avoid concurrent state overwrites.
