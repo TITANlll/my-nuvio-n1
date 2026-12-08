@@ -298,6 +298,132 @@
             "type": "tv",
             "catalogId": "private-live",
             "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "saudi-arabia-hd",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "gulf-middle-east",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "uae-hd",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "international-news-hd",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "business-economy",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "architecture-design-hd",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "food-cooking",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "travel-lifestyle",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "nature-wildlife",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "science-technology",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "movies-drama",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "sports-hd",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "turkish-tv",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "french-tv",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "spanish-tv",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "kids-languages-hd",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "international-hd",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "mbc-hd",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "aloula-live",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "world-life-nature-hd",
+            "genre": null
+          },
+          {
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "drama-romance-hd",
+            "genre": null
           }
         ],
         "sources": [
@@ -306,6 +432,153 @@
             "addonId": "com.n1.private.live",
             "type": "tv",
             "catalogId": "private-live",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "saudi-arabia-hd",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "gulf-middle-east",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "uae-hd",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "international-news-hd",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "business-economy",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "architecture-design-hd",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "food-cooking",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "travel-lifestyle",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "nature-wildlife",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "science-technology",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "movies-drama",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "sports-hd",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "turkish-tv",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "french-tv",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "spanish-tv",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "kids-languages-hd",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "international-hd",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "mbc-hd",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "aloula-live",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "world-life-nature-hd",
+            "genre": "None"
+          },
+          {
+            "provider": "addon",
+            "addonId": "com.n1.private.live",
+            "type": "tv",
+            "catalogId": "drama-romance-hd",
             "genre": "None"
           }
         ]
