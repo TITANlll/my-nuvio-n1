@@ -209,7 +209,7 @@ hd.m3u8
 
     def test_international_catalog_validates_and_deduplicates(self):
         from private_tv.server import build_international, INTERNATIONAL_CATALOG, INTERNATIONAL_SOURCES, INTERNATIONAL_PREFIX
-        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 18)
+        self.assertEqual(len({name for name, _ in INTERNATIONAL_SOURCES}), 19)
         self.assertTrue({"ATV", "Kanal D", "Show Turk"}.issubset({name for name, _ in INTERNATIONAL_SOURCES}))
         self.assertFalse(any("TRT" in name for name, _ in INTERNATIONAL_SOURCES))
         self.assertEqual(build_international(lambda url: None), {})
@@ -343,3 +343,15 @@ hd.m3u8
         self.assertEqual([m["name"] for m in route(path + "catalog/tv/" + ECONOMY_CATALOG + ".json", key, [], entries)[1]["metas"]], ["Cheddar News"])
         self.assertEqual(route(path + "stream/tv/n1private:tv.json", key, [], entries)[1]["streams"][0]["url"], source)
         self.assertEqual(route(path + "catalog/tv/" + ECONOMY_CATALOG + ".json", key, [], {})[1]["metas"], [])
+
+    def test_drama_catalog_filters_verified_requested_channels(self):
+        from private_tv.server import build_international, INTERNATIONAL_SOURCES, DRAMA_CATALOG
+        urls = dict(INTERNATIONAL_SOURCES)
+        accepted = {urls["TF1 Series Films"], urls["Kanal D"], urls["DW English"]}
+        entries = build_international(lambda url: url in accepted)
+        key = "x" * 40
+        path = "/" + key + "/catalog/tv/" + DRAMA_CATALOG + ".json"
+        status, result = route(path, key, [], entries)
+        self.assertEqual(status, 200)
+        self.assertEqual({m["name"] for m in result["metas"]}, {"TF1 Series Films", "Kanal D"})
+        self.assertEqual(route(path, key, [], {})[1]["metas"], [])
