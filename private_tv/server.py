@@ -228,6 +228,15 @@ INTERNATIONAL_PREFIX = "n1international:"
 NEWS_CATALOG = "international-news-hd"
 DRAMA_CATALOG = "drama-romance-hd"
 WORLD_LIFE_CATALOG = "world-life-nature-hd"
+DESIGN_CATALOG = "architecture-design-hd"
+DESIGN_NAMES = {"The Design Network", "Homeful", "Tastemade Home", "Home.Made.Nation", "This Old House Makers", "TV5MONDE Style", "Architectural Digest", "NBC LX Home", "BBC Home & Garden"}
+# Public FAST distribution candidates; the existing clear HD/audio/segment check
+# gates admission. No proxy, region override or credentials are used.
+DESIGN_SOURCES = (
+    ("Architectural Digest", "https://dai2.xumo.com/amagi_hls_data_xumo1212A-redboxarchitecturaldigest/CDN/playlist.m3u8"),
+    ("NBC LX Home", "https://nbculocallive.akamaized.net/hls/live/2037096/lx/use1.m3u8"),
+    ("BBC Home & Garden", "https://dbrb49pjoymg4.cloudfront.net/10001/99951178/hls/playlist.m3u8"),
+)
 WORLD_LIFE_NAMES = {"Home.Made.Nation", "Homeful", "Tastemade Home", "Tastemade Travel", "The Design Network", "The Martha Stewart Channel", "This Old House Makers", "JOURNY TV", "PBS Travel", "Xplore", "K Food by CJ ENM", "Localish", "Maldives TV", "Travelxp France", "Nature Time France", "Earth Touch", "WildEarth", "Outside TV", "Yichang Travel & Life", "NHK World Japan", "CGTN Documentary", "France 3", "Canal Sur Andalucia", "TV5MONDE Chefs", "TV5MONDE Style"}
 DRAMA_NAMES = {"ATV", "Kanal D", "Show Turk", "TF1 Series Films"}
 NEWS_NAMES = {"BFMTV", "Canal 24 Horas", "CBS News 24/7", "France 24 English", "France 24 Arabic", "DW English", "DW Arabic", "Al Jazeera English", "NBC News NOW", "NHK World Japan", "Medi 1 Arabic"}
@@ -291,7 +300,7 @@ SPORTS_SOURCES = (
     ("Al Kass 3", "https://liveeu-gcp.alkassdigital.net/alkass3-p/main.m3u8"),
     ("Al Kass 4", "https://liveeu-gcp.alkassdigital.net/alkass4-p/main.m3u8"),
 )
-def build_international(checker=hd_catalog.hd_master, lineup=INTERNATIONAL_SOURCES,
+def build_international(checker=hd_catalog.hd_master, lineup=INTERNATIONAL_SOURCES + DESIGN_SOURCES,
                         prefix=INTERNATIONAL_PREFIX, genre="International"):
     from concurrent.futures import ThreadPoolExecutor
     sources = {}
@@ -333,7 +342,7 @@ SELECTOR_GROUPS = (
     ("rotanakhalijia", "rotanacinemaksa", "rotanadrama", "rotanacomedy", "rotanaclassic", "rotanacinemaegypt", "rotanaaflamplus", "rotanaplus", "rotanamusic", "rotanaclip", "rotanakids", "lbc", "alresalah"),
     ("alarabiya", "alhadath", "asharqnews", "aljazeera", "aljazeeraarabic", "aljazeeramubasher", "alaraby", "skynewsarabia", "alarabiyaenglish", "medi1arabic", "france24arabic", "dwarabic", "cgtnarabic", "aljazeeraenglish", "dwenglish", "france24english", "bbcnews", "cnn", "skynews", "nbcnewsnow", "cbsnews247", "bfmtv", "canal24horas", "nhkworldjapan"),
     ("asharqbloomberg", "alarabiyabusiness", "cnbcarabia", "bloombergtvplus", "bloombergoriginals", "cheddarnews", "yahoofinance", "cnbc"),
-    ("asharqdiscovery", "asharqdocumentary", "cgtndocumentary", "tv5mondechefs", "tv5mondestyle", "france3", "canalsurandalucia", "travelxpfrance", "naturetimefrance", "earthtouch", "wildearth", "outsidetv", "yichangtravellife", "journytv", "pbstravel", "xplore", "kfoodbycjenm", "localish", "maldivestv", "homemadenation", "homeful", "tastemadehome", "tastemadetravel", "thedesignnetwork", "themarthastewartchannel", "thisoldhousemakers"),
+    ("asharqdiscovery", "asharqdocumentary", "cgtndocumentary", "tv5mondechefs", "tv5mondestyle", "france3", "canalsurandalucia", "travelxpfrance", "naturetimefrance", "earthtouch", "wildearth", "outsidetv", "yichangtravellife", "journytv", "pbstravel", "xplore", "kfoodbycjenm", "localish", "maldivestv", "homemadenation", "homeful", "tastemadehome", "tastemadetravel", "thedesignnetwork", "themarthastewartchannel", "thisoldhousemakers", "architecturaldigest", "nbclxhome", "bbchomegarden"),
     ("dubaitv", "samadubai", "dubaione", "dubaizaman", "abudhabitv", "abudhabi", "aloula", "emarat", "sharjahtv", "sharjah2", "alwoustatv", "alsharqiyafromkalba", "ajmantv", "fujairahtv"),
     ("kuwaittv1", "kuwaittv2", "kuwaitalarabi", "kuwaitethraa", "bahraintv", "bahraininternational", "bahrainquran", "qatartv", "qatartv1", "qatartv2", "alrayyan", "omantv", "omanculture"),
     ("roya", "jordantv", "ammantv", "jordandrama", "jordancomedy", "jordanarchive", "jordankitchen", "jordantourism", "jordansongs", "iraqia", "mtvlebanon"),
@@ -401,7 +410,7 @@ def route(path, token, channels, hd=None, base=""):
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
             "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.21", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}]}
+        return 200, {"id": ADDON_ID, "version": "2.4.22", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}]}
     if endpoint == "catalog/tv/" + hd_catalog.CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items() if identifier.startswith(hd_catalog.PREFIX)]}
     if endpoint == "catalog/tv/" + MBC_CATALOG + ".json":
@@ -419,6 +428,9 @@ def route(path, token, channels, hd=None, base=""):
     if endpoint == "catalog/tv/" + WORLD_LIFE_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items()
                                if identifier.startswith(INTERNATIONAL_PREFIX) and meta["name"] in WORLD_LIFE_NAMES]}
+    if endpoint == "catalog/tv/" + DESIGN_CATALOG + ".json":
+        return 200, {"metas": [meta for identifier, (meta, _) in hd.items()
+                               if identifier.startswith(INTERNATIONAL_PREFIX) and meta["name"] in DESIGN_NAMES]}
     if endpoint == "catalog/tv/" + DRAMA_CATALOG + ".json":
         return 200, {"metas": [meta for identifier, (meta, _) in hd.items()
                                if identifier.startswith(INTERNATIONAL_PREFIX) and meta["name"] in DRAMA_NAMES]}
