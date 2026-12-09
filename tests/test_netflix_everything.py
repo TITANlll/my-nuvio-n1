@@ -50,6 +50,29 @@ class NetflixEverythingTests(unittest.TestCase):
         self.assertNotIn("Original chart position #", items[0]["description"])
         self.assertLessEqual(len(items), g.NETFLIX_LIMIT)
 
+    def test_family_rows_expand_all_public_sections_without_global_cap(self):
+        for spec in build_public_netflix_rows():
+            if spec['id'] not in g.NETFLIX_FAMILY_IDS:
+                continue
+            titles = [NetflixTitle(f'Family {n}', n, kind=spec['type'])
+                      for n in range(1, 102)]
+            sections = {'Your Next Watch': titles[:55],
+                        'More to Explore': titles[50:]}
+            def resolve(kind, title):
+                return {'id': f'tt{title.netflix_id:07}',
+                        '_genre_ids': [16],
+                        '_original_language': 'ja' if title.netflix_id == 1 else 'en'}
+            with patch.object(g, 'netflix_genre_rows', return_value=sections), \
+                    patch.object(g, 'resolve_netflix_title', side_effect=resolve) as match:
+                rows, reason = g.fetch_public_netflix(spec)
+            self.assertEqual(reason, '')
+            self.assertEqual(len(rows), 100)
+            self.assertEqual(match.call_count, 101)
+            self.assertEqual(rows[0]['id'], 'tt0000002')
+            self.assertEqual(rows[-1]['id'], 'tt0000101')
+            self.assertTrue(g.animation_allowed(spec, rows[0]))
+            self.assertFalse(g.animation_allowed({'id': 'unrelated'}, rows[0]))
+
     def test_no_fabricated_public_titles_when_tmdb_cannot_match(self):
         spec = build_public_netflix_rows()[1]
         with patch.object(g, "netflix_genre_rows", return_value={}), \

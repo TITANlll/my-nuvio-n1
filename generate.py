@@ -59,7 +59,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.27'
+ADDON_VERSION = '1.10.28'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -616,24 +616,54 @@ def resolve_netflix_title(kind, title, **source):
     return preview(target, match, **source) if match else None
 
 
+NETFLIX_FAMILY_IDS = frozenset({
+    'netflix_sa_public_family_movies', 'netflix_sa_public_kids_series',
+})
+
+
+def animation_allowed(spec, item):
+    if 16 not in item.get('_genre_ids', []):
+        return True
+    return item.get('_original_language') != 'ja' and (
+        spec.get('id') in NETFLIX_FAMILY_IDS or
+        spec.get('browse_label') == 'Animation' or
+        spec.get('mode') in ('box_office', 'trakt_lifetime'))
+
+
 def resolve_netflix_genre_row(spec, titles):
     results = []
     seen = set()
+    seen_source = set()
+    family = spec['id'] in NETFLIX_FAMILY_IDS
     for title in titles:
+        if family:
+            identity = title.netflix_id or (title.name.casefold(), title.year, title.kind)
+            if identity in seen_source:
+                continue
+            seen_source.add(identity)
         if spec['source_row'] == 'New on Netflix' and not title.kind and title.netflix_id not in VERIFIED_IMDB:
             continue
         item = resolve_netflix_title(spec['type'], title)
         if item and item['id'] not in seen:
+            if family and not animation_allowed(spec, item):
+                continue
+            if family and title.poster and not item.get('poster'):
+                item['poster'] = title.poster
             seen.add(item['id'])
             results.append(item)
-        if len(results) >= NETFLIX_LIMIT:
+        if not family and len(results) >= NETFLIX_LIMIT:
             break
     return results
 
 
 def fetch_public_netflix(spec):
     """Keep the order of the public page and use the dated snapshot as fallback."""
-    live = netflix_genre_rows(spec['source_url']).get(spec['source_row'], [])
+    sections = netflix_genre_rows(spec['source_url'])
+    live = sections.get(spec['source_row'], [])
+    if spec['id'] in NETFLIX_FAMILY_IDS:
+        # Preserve the public Netflix page's section and title order. Expand
+        # the existing row only, never create extra collection rows.
+        live = [title for section in sections.values() for title in section]
     minimum = spec['minimum_items']
     results = resolve_netflix_genre_row(spec, live)
     if len(results) >= minimum:
@@ -1523,9 +1553,7 @@ def main(shahid=None):
                 else:
                     rows,reason=catalog(spec,netflix)
                 if rows:
-                    rows = [item.copy() for item in rows if
-                            16 not in item.get('_genre_ids', []) or
-                            ((spec.get('browse_label') == 'Animation' or spec['mode'] in ('box_office', 'trakt_lifetime')) and item.get('_original_language') != 'ja')]
+                    rows = [item.copy() for item in rows if animation_allowed(spec, item)]
                     for item in rows:
                         item.pop('_genre_ids', None)
                         item.pop('_original_language', None)
