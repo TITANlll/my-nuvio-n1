@@ -21,8 +21,8 @@ class SearchTests(unittest.TestCase):
         self.assertIsNone(s.clean_meta(dict(item,genres=["Animation"]),"movie"))
         self.assertIsNone(s.clean_meta(dict(item,id="fake"),"movie"))
     def test_original_title_precedence(self):
-        item = {"id":"tt1234567","type":"movie","name":"Interstellar"}
-        other = {"id":"tt7654321","type":"movie","name":"Gravity"}
+        item = {"id":"tt1234567","type":"movie","name":"Interstellar","poster":"https://example.org/interstellar.jpg"}
+        other = {"id":"tt7654321","type":"movie","name":"Gravity","poster":"https://example.org/gravity.jpg"}
         with patch.object(s,"cached_semantic",return_value=(other,item)), patch.object(s,"direct_title",return_value=[item]):
             self.assertEqual(s.search("movie","Interstellar"),[item,other])
     def test_arabic_aliases(self):
@@ -55,10 +55,17 @@ class SearchTests(unittest.TestCase):
 
     def test_live_discovery_priority_and_duplicate_removal(self):
         from ai_search import tmdb
-        live = {"id":"tt1234567","type":"series","name":"Saudi Comedy","releaseInfo":"2026"}
-        other = {"id":"tt7654321","type":"series","name":"Other","releaseInfo":"2026"}
+        live = {"id":"tt1234567","type":"series","name":"Saudi Comedy","releaseInfo":"2026","poster":"https://example.org/saudi.jpg"}
+        other = {"id":"tt7654321","type":"series","name":"Other","releaseInfo":"2026","poster":"https://example.org/other.jpg"}
         with patch.object(tmdb,"enabled",return_value=True), patch.object(tmdb,"search",return_value=(live,)), patch.object(s,"cached_semantic",return_value=(other,live)), patch.object(s,"direct_title",return_value=[]):
             self.assertEqual(s.search("series","Saudi comedy series 2026"),[live,other])
+
+    def test_voice_search_fallback_before_index_ready(self):
+        item = {"id":"tt1234567","type":"movie","name":"Cat Movie","poster":"https://example.org/cat.jpg"}
+        self.assertEqual(s.title_query("I need the cat movie"),"cat")
+        with patch.object(s,"cached_semantic",return_value=()), patch.object(s,"direct_title",return_value=[item]) as direct:
+            self.assertEqual(s.search("movie","I need the cat movie"),[item])
+            direct.assert_called_once_with("movie","cat")
 
 if __name__ == "__main__":
     unittest.main()
