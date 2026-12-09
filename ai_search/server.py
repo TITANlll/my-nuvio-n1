@@ -29,7 +29,7 @@ MODEL_PATH = os.environ.get("N1_MODEL_PATH", ".n1-search-model")
 INDEX_PATH = os.environ.get("N1_INDEX_PATH", ".n1-search-index")
 CATALOG = "n1-ai-search"
 MANIFEST = {
-    "id": "com.n1.ai.search", "version": "1.1.2", "name": "N1 AI Search",
+    "id": "com.n1.ai.search", "version": "1.1.3", "name": "N1 AI Search",
     "description": "Multilingual semantic search using N1/TMDB and Cinemeta metadata. This product uses the TMDB API but is not endorsed or certified by TMDB. Search only; no streams.",
     "types": list(KINDS), "idPrefixes": ["tt"], "resources": ["catalog"],
     "catalogs": [{"type": kind, "id": CATALOG, "name": "N1 AI Search",
@@ -258,6 +258,9 @@ def refresh():
             cached_semantic.cache_clear()
             READY.set()
             print("N1 AI index ready:", {k:len(v[0]) for k,v in snapshot.items()}, flush=True)
+            if "--prepare" not in sys.argv:
+                results = search("movie","I need the cat movie")
+                print("Runtime cat search verification:",len(results),"matches;",[m["name"] for m in results[:6]],flush=True)
     except Exception as exc:
         INDEX_ERROR = type(exc).__name__
         print("N1 semantic index unavailable; title fallback active:", INDEX_ERROR, flush=True)
@@ -268,6 +271,46 @@ def title_query(query):
     q = re.sub(r"^(?:the|a|an)\s+", "", q)
     q = re.sub(r"\s+(?:movie|movies|film|films|series|show|shows|tv show)$", "", q)
     return q.strip() or query
+
+# Explicit subject queries require evidence from the actual title or synopsis,
+# rather than fuzzy substring matches or coincidental embedding similarity.
+SUBJECT_TERMS = {
+    "cat": r"\b(?:cats?|kittens?|felines?|kitt(?:y|ies)|tomcats?)\b|قطط|قطة|القطط|القط\b",
+    "dog": r"\b(?:dogs?|pupp(?:y|ies)|canines?)\b|كلاب|كلب",
+    "dinosaur": r"\b(?:dinosaurs?|jurassic|prehistoric reptiles?)\b|ديناصور",
+    "airplane": r"\b(?:airplanes?|aeroplanes?|aircraft|aviation|pilots?|airliners?)\b|طائرة|طائرات|طيار",
+    "robot": r"\b(?:robots?|androids?|robotics)\b|روبوت",
+    "time travel": r"\b(?:time travel(?:l?ing|l?ers?)?|time machines?|time loops?)\b|السفر عبر الزمن",
+}
+SUBJECT_ALIASES = {
+    "cats":"cat","kitten":"cat","kittens":"cat","feline":"cat","felines":"cat",
+    "قط":"cat","القط":"cat","قطة":"cat","قطط":"cat","القطط":"cat","القطة":"cat",
+    "dogs":"dog","puppy":"dog","puppies":"dog","كلب":"dog","كلاب":"dog",
+    "dinosaurs":"dinosaur","airplanes":"airplane","aircraft":"airplane",
+    "robots":"robot","السفر عبر الزمن":"time travel",
+}
+
+def media_intent(query):
+    q = normalize(query)
+    movies = bool(re.search(r"\b(?:movies?|films?)\b|فيلم|أفلام|افلام",q))
+    series = bool(re.search(r"\b(?:series|tv shows?|television shows?)\b|مسلسل|مسلسلات",q))
+    return "movie" if movies and not series else "series" if series and not movies else None
+
+def subject_intent(query):
+    q = title_query(query)
+    q = re.sub(r"^(?:(?:movies?|films?|series|tv shows?)\s+(?:about|with|featuring)\s+|(?:about|with|featuring)\s+|(?:فيلم|أفلام|افلام|مسلسل|مسلسلات)\s+(?:عن\s+)?)","",q)
+    q = re.sub(r"^(?:the|a|an)\s+","",q).strip(" .?!")
+    q = SUBJECT_ALIASES.get(q,q)
+    return q if q in SUBJECT_TERMS else None
+
+def subject_evidence(meta, subject):
+    pattern = SUBJECT_TERMS[subject]
+    title = str(meta.get("name",""))
+    # Strip N1 catalog notes by checking only the actual descriptive text.
+    description = str(meta.get("description",""))
+    title_hit = bool(re.search(pattern,title,re.I))
+    plot_hit = bool(re.search(pattern,description,re.I))
+    return (2 if title_hit else 0) + (3 if plot_hit else 0)
 
 def direct_title(kind, query):
     # Preserve original title results when the user searches by name.
@@ -314,11 +357,15 @@ def search(kind, query):
     query = " ".join(query.split())[:250]
     if len(query) < 2:
         return []
+    requested_kind = media_intent(query)
+    if requested_kind and kind != requested_kind:
+        return []
+    subject = subject_intent(query)
     # Run independent sources in parallel when configured. Ordinary title
     # searches retain exact-title priority, while discovery uses real filters.
     filters = tmdb.intent(query, kind)
     years = [filters["year"]] if filters["year"] else YEAR.findall(query)
-    simplified = title_query(query)
+    simplified = subject or title_query(query)
     title_like = len(simplified.split()) <= 8
     with ThreadPoolExecutor(max_workers=3) as pool:
         sem = pool.submit(cached_semantic, kind, query)
@@ -331,7 +378,11 @@ def search(kind, query):
     # Rank structured, explicitly requested TMDB discovery before semantic
     # suggestions. Never substitute a TMDB numeric ID for an IMDb identifier.
     structured = any(filters[k] for k in ("genres", "year", "original_language", "country", "actor", "latest"))
-    if exact:
+    if subject:
+        candidates = direct + semantic + verified
+        candidates = sorted((m for m in candidates if subject_evidence(m, subject)),
+                            key=lambda m: subject_evidence(m, subject), reverse=True)
+    elif exact:
         candidates = exact + semantic + verified + direct
     elif structured and verified:
         candidates = verified + semantic + direct
@@ -404,10 +455,10 @@ if __name__ == "__main__":
         prepare_index(model)
         refresh()
         result=search("movie","I need the cat movie")
-        related=[m for m in result if re.search(r"\bcat[s]?\b|\bkitten[s]?\b|\bfeline[s]?\b",m["name"]+" "+str(m.get("description","")),re.I)]
+        related=[m for m in result if subject_evidence(m,"cat")]
         print("Cat query verification:",len(result),"results;",len(related),"cat-related; titles:",[m["name"] for m in related[:6]],flush=True)
-        if not related:
-            raise SystemExit("Cat query smoke test failed; refusing to publish")
+        if len(related) < 3 or len(related) != len(result) or search("series","I need the cat movie"):
+            raise SystemExit("Cat query relevance/type test failed; refusing to publish")
     else:
         threading.Thread(target=refresh, daemon=True).start()
         ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler).serve_forever()
