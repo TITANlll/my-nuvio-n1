@@ -1,0 +1,312 @@
+"""N1 AI Search — search-only Stremio/Nuvio catalog.
+Model: cnmoro/multilingual-e5-small-distilled-16m (MIT), via Model2Vec.
+No streams, API keys, user profiles, query logs or home catalogs.
+"""
+import json
+import math
+import os
+import re
+import sys
+import time
+import threading
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import quote, unquote, parse_qs, urlsplit
+from urllib.request import Request, urlopen
+
+N1 = "https://titanlll.github.io/my-nuvio-n1"
+CINEMETA = "https://v3-cinemeta.strem.io"
+MODEL = "cnmoro/multilingual-e5-small-distilled-16m"
+KINDS = ("movie", "series")
+LIMIT = 24
+MAX_ITEMS = 8000
+MAX_CATALOGS = 150
+MODEL_PATH = os.environ.get("N1_MODEL_PATH", ".n1-search-model")
+CATALOG = "n1-ai-search"
+MANIFEST = {
+    "id": "com.n1.ai.search", "version": "1.0.0", "name": "N1 AI Search",
+    "description": "Natural-language movie and series search in English and Arabic. Search only; no streams.",
+    "types": list(KINDS), "idPrefixes": ["tt"], "resources": ["catalog"],
+    "catalogs": [{"type": kind, "id": CATALOG, "name": "N1 AI Search",
+                  "showInHome": False, "extra": [{"name": "search", "isRequired": True}]}
+                 for kind in KINDS],
+}
+ID = re.compile(r"tt[0-9]{5,12}\Z")
+YEAR = re.compile(r"\b(?:19[0-9]{2}|20[0-9]{2})\b")
+STOP = set("a an the of about with in on for to from and or movies movie film films series show shows tv like similar find me want looking some best good فيلم افلام أفلام مسلسل مسلسلات عن في من مع مثل ابحث اريد أريد".split())
+ANIM = re.compile(r"\b(?:anime|animation|animated|cartoon|manga)\b|انمي|أنمي|رسوم متحركة", re.I)
+SAFE_FIELDS = ("id", "type", "name", "poster", "posterShape", "background", "logo",
+               "description", "releaseInfo", "imdbRating", "genres", "year")
+ALIASES = {
+    "السعودية": "saudi arabia", "سعودي": "saudi", "سعودية": "saudi",
+    "تركي": "turkish", "تركية": "turkish", "تركيا": "turkish",
+    "كوميديا": "comedy", "كوميدي": "comedy", "رعب": "horror",
+    "خيال علمي": "science fiction", "الفضاء": "space", "فضاء": "space",
+    "السفر عبر الزمن": "time travel", "عائلي": "family", "أطفال": "children",
+    "اكشن": "action", "أكشن": "action", "رومانسي": "romance",
+    "جريمة": "crime", "وثائقي": "documentary", "عربي": "arabic",
+    "نتفلكس": "netflix", "شاهد": "shahid",
+}
+LOCK = threading.RLock()
+SNAPSHOT = None
+MODEL_OBJ = None
+READY = threading.Event()
+INDEX_ERROR = None
+
+def normalize(value):
+    return " ".join(unicodedata.normalize("NFKC", str(value or "")).casefold().split())
+
+def tokens(value):
+    return set(re.findall(r"[^\W_]+", normalize(value), re.UNICODE)) - STOP
+
+def expanded(query):
+    q = normalize(query)
+    additions = [english for arabic, english in ALIASES.items() if arabic in q]
+    return q + (" " + " ".join(additions) if additions else "")
+
+def get_json(url, timeout=7):
+    req = Request(url, headers={"User-Agent": "N1-AI-Search/1.0", "Accept": "application/json"})
+    with urlopen(req, timeout=timeout) as response:
+        data = response.read(3_000_001)
+    if len(data) > 3_000_000:
+        raise ValueError("Oversized catalog")
+    return json.loads(data)
+
+def clean_meta(item, kind):
+    if not isinstance(item, dict) or not ID.fullmatch(str(item.get("id", ""))) or item.get("type") != kind:
+        return None
+    name = item.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return None
+    genres = item.get("genres") or item.get("genre") or []
+    if isinstance(genres, str):
+        genres = [genres]
+    if ANIM.search(" ".join(map(str, genres))):
+        return None
+    out = {key: item[key] for key in SAFE_FIELDS if key in item and item[key] is not None}
+    if genres:
+        out["genres"] = list(genres)
+    for field in ("poster", "background", "logo"):
+        if field in out and not (isinstance(out[field], str) and out[field].startswith("https://")):
+            out.pop(field, None)
+    if isinstance(out.get("description"), str):
+        out["description"] = out["description"][:1500]
+    return out
+
+def get_n1_catalogs():
+    manifest = get_json(N1 + "/manifest.json")
+    jobs = []
+    for c in manifest.get("catalogs", []):
+        kind, cid, name = c.get("type"), c.get("id"), c.get("name", "")
+        if kind not in KINDS or not isinstance(cid, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", cid):
+            continue
+        if ANIM.search(cid.replace("_", " ") + " " + name):
+            continue
+        if any(x.get("isRequired") for x in c.get("extra", [])):
+            continue
+        jobs.append((kind, cid, name))
+    return jobs[:MAX_CATALOGS]
+
+def catalog_job(job):
+    kind, cid, name = job
+    try:
+        data = get_json(f"{N1}/catalog/{kind}/{quote(cid, safe='')}.json")
+        return [(m, name + " " + cid.replace("_", " ")) for raw in data.get("metas", [])[:100]
+                if (m := clean_meta(raw, kind))]
+    except (OSError, ValueError, TypeError, KeyError):
+        return []
+
+def cinema_job(job):
+    kind, genre, skip = job
+    extra = "genre=" + quote(genre, safe="") + "&skip=" + str(skip)
+    try:
+        data = get_json(f"{CINEMETA}/catalog/{kind}/top/{extra}.json")
+        return [(m, genre) for raw in data.get("metas", [])[:100]
+                if (m := clean_meta(raw, kind))]
+    except (OSError, ValueError, TypeError, KeyError):
+        return []
+
+def load_model():
+    from model2vec import StaticModel
+    return StaticModel.from_pretrained(MODEL_PATH if os.path.isdir(MODEL_PATH) else MODEL)
+
+def embeddings(model, texts):
+    import numpy as np
+    # Explicit normalization for cosine similarity; bounded batch size.
+    vectors = np.asarray(model.encode(texts, batch_size=128, show_progress_bar=False), dtype=np.float32)
+    return vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-8)
+
+def document(meta, tags):
+    return " ".join([meta["name"], meta["name"], str(meta.get("releaseInfo", meta.get("year", ""))),
+                     " ".join(meta.get("genres", [])), " ".join(sorted(tags)),
+                     str(meta.get("description", ""))[:1000]])
+
+def build_index(model):
+    jobs = []
+    try:
+        jobs = get_n1_catalogs()
+    except (OSError, ValueError, TypeError):
+        pass
+    genres = ("Action", "Adventure", "Comedy", "Crime", "Drama", "Family", "Fantasy", "History",
+              "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller", "War", "Documentary")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        n1_results = list(pool.map(catalog_job, jobs))
+        # Supplement catalog coverage using public metadata, not playback links.
+        public_results = list(pool.map(cinema_job, [(kind, genre, 0) for kind in KINDS for genre in genres]))
+    records = {}
+    for group in n1_results + public_results:
+        for meta, tag in group:
+            key = (meta["type"], meta["id"])
+            if key not in records:
+                if len(records) >= MAX_ITEMS:
+                    continue
+                records[key] = [meta, set()]
+            old, tags = records[key]
+            tags.add(tag)
+            for field, value in meta.items():
+                if not old.get(field):
+                    old[field] = value
+    if not records:
+        raise ValueError("No upstream catalog items")
+    snapshots = {}
+    for kind in KINDS:
+        pairs = [pair for (k, _), pair in records.items() if k == kind]
+        if not pairs:
+            continue
+        docs = [document(meta, tags) for meta, tags in pairs]
+        snapshots[kind] = ([m for m, _ in pairs], embeddings(model, docs), [tokens(d) for d in docs])
+    return snapshots
+
+def refresh():
+    global MODEL_OBJ, SNAPSHOT, INDEX_ERROR
+    while True:
+        try:
+            if MODEL_OBJ is None:
+                MODEL_OBJ = load_model()
+            snapshot = build_index(MODEL_OBJ)
+            with LOCK:
+                SNAPSHOT = snapshot
+                INDEX_ERROR = None
+            cached_semantic.cache_clear()
+            READY.set()
+            print("N1 AI index ready:", {k: len(v[0]) for k,v in snapshot.items()}, flush=True)
+            time.sleep(6*3600)
+        except Exception as exc:
+            INDEX_ERROR = type(exc).__name__
+            print("N1 AI index unavailable:", INDEX_ERROR, flush=True)
+            time.sleep(60)
+
+def direct_title(kind, query):
+    # Preserve original title results when the user searches by name.
+    try:
+        url = f"{CINEMETA}/catalog/{kind}/top/search={quote(query, safe='')}.json"
+        return [m for raw in get_json(url, timeout=4).get("metas", [])[:LIMIT] if (m := clean_meta(raw, kind))]
+    except (OSError, ValueError, TypeError, KeyError):
+        return []
+
+def eligible(meta, years):
+    if not years:
+        return True
+    return any(y in str(meta.get("releaseInfo", meta.get("year", ""))) for y in years)
+
+@lru_cache(maxsize=256)
+def cached_semantic(kind, query):
+    with LOCK:
+        snapshot, model = SNAPSHOT, MODEL_OBJ
+    if not snapshot or kind not in snapshot or model is None:
+        return ()
+    metas, vectors, words = snapshot[kind]
+    q = expanded(query)
+    qwords = tokens(q)
+    years = YEAR.findall(query)
+    v = embeddings(model, [q])[0]
+    cosine = vectors @ v
+    ranked = []
+    for i, meta in enumerate(metas):
+        if not eligible(meta, years):
+            continue
+        title = normalize(meta["name"])
+        exact = title == normalize(query)
+        overlap = len(qwords & words[i]) / max(len(qwords), 1)
+        sim = float(cosine[i])
+        if not exact and sim < 0.20 and overlap == 0:
+            continue
+        score = (2.0 if exact else 0.0) + 0.70*sim + 0.30*overlap
+        ranked.append((score, i))
+    ranked.sort(reverse=True)
+    return tuple(metas[i] for _,i in ranked[:LIMIT])
+
+def search(kind, query):
+    query = " ".join(query.split())[:250]
+    if len(query) < 2:
+        return []
+    # Prefer an exact title, then semantic matches; no synthetic IDs or metadata.
+    semantic = list(cached_semantic(kind, query))
+    title_like = len(query.split()) <= 7
+    direct = direct_title(kind, query) if title_like else []
+    exact = [m for m in direct if normalize(m["name"]) == normalize(query)]
+    years = YEAR.findall(query)
+    result, seen = [], set()
+    for meta in exact + semantic + direct:
+        if meta["id"] not in seen and eligible(meta, years):
+            result.append(meta)
+            seen.add(meta["id"])
+    return result[:LIMIT]
+
+def route(path):
+    url = urlsplit(path)
+    if url.path == "/manifest.json":
+        return 200, MANIFEST
+    if url.path == "/health":
+        with LOCK:
+            snapshot = SNAPSHOT
+        return 200, {"ok": True, "semanticReady": READY.is_set(),
+                     "indexed": {k: len(v[0]) for k,v in (snapshot or {}).items()},
+                     "version": MANIFEST["version"]}
+    match = re.fullmatch(r"/catalog/(movie|series)/n1-ai-search(?:/([^/]+))?\.json", url.path)
+    if not match:
+        return 404, {"error": "Not found"}
+    extra = parse_qs(match[2] or "", keep_blank_values=True)
+    params = parse_qs(url.query, keep_blank_values=True)
+    query = (extra.get("search") or params.get("search") or [""])[0][:250]
+    if not query.strip():
+        return 200, {"metas": []}
+    return 200, {"metas": search(match[1], query)}
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+    def do_GET(self):
+        try:
+            status, data = route(self.path)
+        except Exception:
+            status, data = 503, {"error": "Search temporarily unavailable"}
+        body = json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "*")
+        self.end_headers()
+
+if __name__ == "__main__":
+    if "--prepare" in sys.argv:
+        model = load_model()
+        model.save_pretrained(MODEL_PATH)
+        assert embeddings(model, ["space travel", "السفر عبر الزمن"]).shape[0] == 2
+        print("Multilingual model prepared.")
+    else:
+        threading.Thread(target=refresh, daemon=True).start()
+        ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler).serve_forever()
