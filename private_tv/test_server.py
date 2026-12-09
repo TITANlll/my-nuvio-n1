@@ -472,3 +472,30 @@ hd.m3u8
         with patch("private_tv.server.compact_logo", side_effect=ValueError("Unavailable")):
             self.assertEqual(route(COMPACT_ARTWORK+"mbc1.png","",[]), (302,{"location":CHANNEL_LOGOS["mbc1"]}))
         self.assertEqual(route(COMPACT_ARTWORK+"unknown.png","",[])[0],404)
+
+    def test_quick_switch_category_first_and_normal_routes_unchanged(self):
+        from private_tv.server import SWITCH_PREFIX, MBC_CATALOG, ITEM, INTERNATIONAL_PREFIX
+        from private_tv import hd_catalog
+        token = "x"*40
+        base = "https://example.org"
+        mbc = {"name": "MBC 1", "title": "MBC 1", "url": base+"/mbc.m3u8"}
+        news = {"name": "CBS News 24/7", "title": "CBS News 24/7", "url": base+"/news.m3u8"}
+        mbc_id = hd_catalog.PREFIX+"mbc1"
+        news_id = INTERNATIONAL_PREFIX+"cbsnews247"
+        hd = {mbc_id: ({"id":mbc_id,"name":"MBC 1","type":"tv","genres":["MBC Group"]},mbc["url"]),
+              news_id: ({"id":news_id,"name":news["name"],"type":"tv"},news["url"])}
+        def read(endpoint):
+            return route("/"+token+"/"+endpoint,token,[mbc,news],hd,base)
+        cards = read("catalog/tv/private-live.json")[1]["metas"]
+        self.assertEqual(cards[0]["id"],ITEM)
+        self.assertIn(SWITCH_PREFIX+MBC_CATALOG,{m["id"] for m in cards})
+        switch_id = SWITCH_PREFIX+MBC_CATALOG
+        streams = read("stream/tv/"+switch_id+".json")[1]["streams"]
+        self.assertEqual([s["url"] for s in streams],[mbc["url"],news["url"]])
+        self.assertEqual(streams[0]["title"],"MBC | MBC 1")
+        self.assertEqual(streams[1]["title"],"News | CBS News 24/7")
+        self.assertEqual(read("meta/tv/"+switch_id+".json")[1]["meta"]["name"],"Quick Switch • MBC")
+        self.assertCountEqual(read("stream/tv/"+ITEM+".json")[1]["streams"],[mbc,news])
+        self.assertEqual(len(read("stream/tv/"+news_id+".json")[1]["streams"]),1)
+        self.assertEqual(route("/wrong/stream/tv/"+switch_id+".json",token,[mbc,news],hd,base)[0],404)
+        self.assertEqual(read("stream/tv/"+SWITCH_PREFIX+"unknown.json")[0],404)
