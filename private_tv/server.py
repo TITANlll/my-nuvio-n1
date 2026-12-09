@@ -544,7 +544,7 @@ def _route(path, token, channels, hd=None, base=""):
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
             "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.26", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}, *[{"type": "tv", "id": identifier, "name": title, "showInHome": False} for identifier, title, _ in TOPIC_VIEWS]]}
+        return 200, {"id": ADDON_ID, "version": "2.4.27", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}, *[{"type": "tv", "id": identifier, "name": title, "showInHome": False} for identifier, title, _ in TOPIC_VIEWS]]}
     if endpoint.startswith("catalog/tv/") and endpoint.endswith(".json"):
         identifier = endpoint[len("catalog/tv/"):-len(".json")]
         if identifier in TOPIC_KEYS:
@@ -698,7 +698,16 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
     def do_GET(self):
-        status, payload = route(urlsplit(self.path).path, self.server.access_key, self.server.channels, self.server.hd, self.server.base)
+        path = urlsplit(self.path).path
+        status, payload = route(path, self.server.access_key, self.server.channels, self.server.hd, self.server.base)
+        ready = getattr(self.server, "catalogs_ready", None)
+        # Avoid a successful empty response during initial validation. Allow a
+        # short bounded retry without delaying nonempty catalogs or playback.
+        if ready is not None and not ready.is_set() and status == 200 and isinstance(payload, dict) and payload.get("metas") == []:
+            ready.wait(timeout=5)
+            status, payload = route(path, self.server.access_key, self.server.channels, self.server.hd, self.server.base)
+            if not ready.is_set() and status == 200 and isinstance(payload, dict) and payload.get("metas") == []:
+                status, payload = 503, {"error": "Catalog validation in progress; retry shortly"}
         if status == 302:
             self.send_response(status)
             self.send_header("Location", payload["location"])
@@ -712,12 +721,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "image/png" if artwork else "application/vnd.apple.mpegurl" if playlist else "application/json; charset=utf-8")
         self.send_header("Cache-Control", "public, max-age=86400" if artwork else "private, no-store, max-age=0")
+        if status == 503:
+            self.send_header("Retry-After", "10")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Robots-Tag", "noindex, nofollow")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
-        self.wfile.write(raw)
+        try:
+            self.wfile.write(raw)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
 if __name__ == "__main__":
     try:
@@ -731,60 +745,38 @@ if __name__ == "__main__":
     http.channels = list(channels)
     http.base = os.environ.get("RENDER_EXTERNAL_URL", "https://n1-private-live-v2.onrender.com").rstrip("/")
     http.hd = {}
-    def load_hd_catalog():
-        http.hd = hd_catalog.build(channels)
-        print("Saudi HD catalog:", ", ".join(m["name"] for m, _ in http.hd.values()), flush=True)
-    def load_economy_catalog():
-        economy = build_economy()
-        print("Business HD catalog:", ", ".join(m["name"] for m, _ in economy.values()), flush=True)
-        return economy
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    from threading import Event
+    http.catalogs_ready = Event()
     if key:
-        def load_catalogs():
-            # Preserve both independently; no business-feed failure blocks startup.
-            try:
-                load_hd_catalog()
-            finally:
-                http.hd = {**http.hd, **load_economy_catalog()}
-            try:
-                aloula = build_aloula()
-                http.hd = {**http.hd, **aloula}
-                print("Aloula HD catalog:", len(aloula), "verified channels", flush=True)
-            except (OSError, ValueError, TypeError, KeyError, AttributeError):
-                print("Aloula directory unavailable; existing catalogs unchanged", flush=True)
-            try:
-                uae = build_uae()
-                http.hd = {**http.hd, **uae}
-                print("UAE HD catalog:", ", ".join(m["name"] for m, _ in uae.values()), flush=True)
-            except (OSError, ValueError, TypeError, KeyError, AttributeError):
-                print("UAE catalog unavailable; existing catalogs unchanged", flush=True)
-        def load_international():
-            try:
-                international = build_international()
-                http.hd = {**http.hd, **international}
-                print("International HD catalog:", ", ".join(m["name"] for m, _ in international.values()), flush=True)
-                admitted = {m["name"] for m, _ in international.values()}
-                print("Design HD passed:", ", ".join(sorted(DESIGN_NAMES & admitted)), flush=True)
-                print("Design HD not validated:", ", ".join(sorted(DESIGN_NAMES - admitted)), flush=True)
-            except (OSError, ValueError, TypeError):
-                print("International catalog unavailable; existing catalogs unchanged", flush=True)
-        # Run after existing catalog loads to avoid concurrent state overwrites.
         def load_all_catalogs():
+            # Load independent groups concurrently, publish each completed result
+            # atomically, and never overwrite another group's entries.
+            jobs = (
+                ("Saudi HD", lambda: hd_catalog.build(channels)),
+                ("Business HD", build_economy),
+                ("International HD", build_international),
+                ("Kids HD", build_kids),
+                ("UAE HD", build_uae),
+                ("Aloula HD", build_aloula),
+                ("Sports HD", build_sports),
+            )
             try:
-                load_catalogs()
+                with ThreadPoolExecutor(max_workers=3) as pool:
+                    pending = {pool.submit(load): label for label, load in jobs}
+                    for future in as_completed(pending):
+                        label = pending[future]
+                        try:
+                            entries = future.result()
+                            http.hd = {**http.hd, **entries}
+                            print(label + " catalog:", ", ".join(m["name"] for m, _ in entries.values()), flush=True)
+                        except Exception as exc:
+                            print(label + " catalog unavailable:", type(exc).__name__, flush=True)
             finally:
-                load_international()
-                try:
-                    sports = build_sports()
-                    http.hd = {**http.hd, **sports}
-                    print("Sports HD catalog:", ", ".join(m["name"] for m, _ in sports.values()), flush=True)
-                except (OSError, ValueError, TypeError):
-                    print("Sports catalog unavailable; existing catalogs unchanged", flush=True)
-                try:
-                    kids = build_kids()
-                    http.hd = {**http.hd, **kids}
-                    print("Kids HD catalog:", ", ".join(m["name"] for m, _ in kids.values()), flush=True)
-                except (OSError, ValueError, TypeError):
-                    print("Kids HD catalog unavailable; existing catalogs unchanged", flush=True)
+                http.catalogs_ready.set()
+                print("TV-P catalog validation finished:", len(http.hd), "entries", flush=True)
         Thread(target=load_all_catalogs, daemon=True).start()
+    else:
+        http.catalogs_ready.set()
     print(f"TV-P service listening; {len(http.channels)} configured direct channels; no credentials or URLs logged", flush=True)
     http.serve_forever()
