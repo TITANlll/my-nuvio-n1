@@ -37,6 +37,7 @@ import turkish_rows
 import weekly_trakt
 import lifetime_viewers
 import worldwide_box_office
+import netflix_coming
 from netflix_everything import style_netflix_catalog, top_today_poster_url
 from netflix_sources import (NetflixTitle, VERIFIED_IMDB, parse_saudi_chart,
                              parse_saudi_genre_rows)
@@ -59,7 +60,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.28'
+ADDON_VERSION = '1.10.29'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -135,7 +136,7 @@ def catalog_plan():
         'shahid_top_arabic_movies': additions[2:4],
         'shahid_trending_arabic': additions[4:],
         'netflix_sa_popular_movies': netflix_additions[:3],
-        'netflix_sa_new': netflix_additions[3:] + build_netflix_release_rows() + netflix_public,
+        'netflix_sa_new': netflix_coming.definitions() + netflix_additions[3:] + build_netflix_release_rows() + netflix_public,
     }
     plan = []
     for row in original:
@@ -573,6 +574,37 @@ def netflix_genre_rows(url):
     except (ValueError, SyntaxError, KeyError, TypeError, AttributeError) as err:
         print('Netflix genre page format unavailable:', safe_error(err), flush=True)
         return {}
+
+
+@lru_cache(maxsize=2)
+def netflix_coming_calendar(today):
+    return netflix_coming.parse_calendar(netflix_public_html(netflix_coming.SOURCE), today)
+
+
+def fetch_netflix_coming(spec):
+    """Match dated Netflix announcements, not TMDB theatrical release predictions."""
+    rows = []
+    seen = set()
+    kind = spec['type']
+    target = 'movie' if kind == 'movie' else 'tv'
+    for day, title in netflix_coming_calendar(TODAY):
+        match = match_netflix_chart_title(kind, title)
+        if not match:
+            continue
+        # Reject ambiguous movie/series title collisions.
+        other = 'series' if kind == 'movie' else 'movie'
+        if match_netflix_chart_title(other, title):
+            continue
+        item = preview(target, match, verified_note=(
+            f'Coming to Netflix {day.isoformat()} · Official Tudum announcement; '
+            'Saudi availability not independently confirmed'))
+        if not item or not item.get('poster') or item['id'] in seen:
+            continue
+        if not animation_allowed(spec, item):
+            continue
+        seen.add(item['id'])
+        rows.append(item)
+    return rows, '' if rows else 'No future dated Netflix announcements with unambiguous metadata'
 
 
 def netflix_chart_identities(kind, week):
@@ -1130,6 +1162,8 @@ def catalog(spec, netflix=None):
         return discover_shahid(spec)
     if mode=='discover' and spec.get('group')=='Turkish Content':
         return discover_turkish(spec)
+    if mode=='netflix_coming':
+        return fetch_netflix_coming(spec)
     if mode=='netflix_public' and spec.get('group')=='Netflix Saudi':
         rows, reason = fetch_public_netflix(spec)
         if spec['source_row'] != 'New on Netflix' or len(rows) >= NETFLIX_LIMIT:
@@ -1389,7 +1423,7 @@ def publish_collection_presets(stage, manifest):
                         ordered.sort(key=lambda source: priority.get(source['catalogId'], len(priority)))
                     if network == 'netflix':
                         leading = ('netflix_sa_top_movies', 'netflix_sa_top_series', 'netflix_sa_new',
-                                   'netflix_sa_recent_series')
+                                   'netflix_sa_recent_series', *netflix_coming.IDS)
                         priority = {key: n for n, key in enumerate(leading)}
                         ordered.sort(key=lambda source: priority.get(source['catalogId'], len(priority)))
                     if network == 'turkish':
@@ -1671,6 +1705,7 @@ def main(shahid=None):
             'browse_planned':sum(s['group'] in BROWSE_GROUPS for s in planned),'shahid_home_planned':len(shahid or build_shahid_home_rows()),
             'netflix_home_planned':len(build_netflix_home_rows()),
             'netflix_release_planned':len(build_netflix_release_rows()),
+            'netflix_coming_planned':len(netflix_coming.definitions()),
             'netflix_public_planned':len(build_public_netflix_rows()),
             'netflix_style':'Everything-inspired (TMDB + Netflix SA catalog)',
             'active':len(active),'catalogs':status})

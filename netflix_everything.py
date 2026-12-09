@@ -46,6 +46,8 @@ def rank_label(meta, spec):
 
 def status_label(meta, spec, rank):
     """Label only actual source-backed premieres; no guesses."""
+    if spec.get("mode") == "netflix_coming":
+        return "Coming Soon"
     if rank is not None:
         return "Top 10 in Saudi Arabia"
     desc = str(meta.get("description") or "")
@@ -129,6 +131,9 @@ def style_netflix_catalog(stage: Path, spec: dict, rows: list, base: str,
             continue
         rank = rank_label(meta, spec)
         tag = top_today_tag(meta, spec, rank)
+        # No unverified "now streaming" badge for future releases.
+        if spec.get("mode") == "netflix_coming":
+            continue
         url = top_today_poster_url(tmdb_id, spec.get("type"), rank=rank, tag=tag)
         if url:
             meta["poster"] = url
