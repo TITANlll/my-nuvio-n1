@@ -67,5 +67,16 @@ class SearchTests(unittest.TestCase):
             self.assertEqual(s.search("movie","I need the cat movie"),[item])
             direct.assert_called_once_with("movie","cat")
 
+    def test_encoded_separator(self):
+        with patch.object(s,"search",return_value=[]) as search:
+            s.route("/catalog/movie/n1-ai-search/search%3DI%20need%20the%20cat%20movie.json")
+            search.assert_called_once_with("movie","I need the cat movie")
+
+    def test_cat_title_priority_with_semantic_fallback(self):
+        cat={"id":"tt1234567","type":"movie","name":"A Cat Movie","poster":"https://example.org/cat.jpg"}
+        other={"id":"tt7654321","type":"movie","name":"Other Movie","poster":"https://example.org/other.jpg"}
+        with patch.object(s,"cached_semantic",return_value=(other,)),patch.object(s,"direct_title",return_value=[cat]):
+            self.assertEqual(s.search("movie","I need the cat movie"),[cat,other])
+
 if __name__ == "__main__":
     unittest.main()
