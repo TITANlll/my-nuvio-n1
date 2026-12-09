@@ -89,5 +89,18 @@ class SearchTests(unittest.TestCase):
             self.assertEqual(s.search("movie","I need the cat movie"),[cat])
             self.assertEqual(s.search("series","I need the cat movie"),[])
 
+    def test_search_only_animation_and_garfield_coverage(self):
+        garfield={"id":"tt5779228","type":"movie","name":"The Garfield Movie","genres":["Animation","Family"],"poster":"https://example.org/garfield.jpg"}
+        unknown=dict(garfield,id="tt1234567",name="Other")
+        self.assertIsNotNone(s.clean_meta(garfield,"movie"))
+        self.assertIsNone(s.clean_meta(unknown,"movie"))
+        self.assertIsNotNone(s.clean_meta(unknown,"movie",trusted_animation=True))
+        self.assertIsNone(s.clean_meta(dict(unknown,genres=["Anime"]),"movie",trusted_animation=True))
+        self.assertGreater(s.subject_evidence(garfield,"cat"),0)
+        with patch.object(s,"get_json",return_value={"meta":garfield}):
+            self.assertEqual(s.verified_movie(garfield["id"])["id"],garfield["id"])
+        with patch.object(s,"cached_semantic",return_value=(garfield,)),patch.object(s,"direct_title",return_value=[]):
+            self.assertEqual(s.search("movie","I need the cat movie"),[garfield])
+
 if __name__ == "__main__":
     unittest.main()
