@@ -15,6 +15,7 @@ from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote, unquote, parse_qs, urlsplit
 from urllib.request import Request, urlopen
+from ai_search import tmdb
 
 N1 = "https://titanlll.github.io/my-nuvio-n1"
 CINEMETA = "https://v3-cinemeta.strem.io"
@@ -26,8 +27,8 @@ MAX_CATALOGS = 150
 MODEL_PATH = os.environ.get("N1_MODEL_PATH", ".n1-search-model")
 CATALOG = "n1-ai-search"
 MANIFEST = {
-    "id": "com.n1.ai.search", "version": "1.0.0", "name": "N1 AI Search",
-    "description": "Natural-language movie and series search in English and Arabic. Search only; no streams.",
+    "id": "com.n1.ai.search", "version": "1.1.0", "name": "N1 AI Search",
+    "description": "Multilingual semantic search using N1/TMDB and Cinemeta metadata. This product uses the TMDB API but is not endorsed or certified by TMDB. Search only; no streams.",
     "types": list(KINDS), "idPrefixes": ["tt"], "resources": ["catalog"],
     "catalogs": [{"type": kind, "id": CATALOG, "name": "N1 AI Search",
                   "showInHome": False, "extra": [{"name": "search", "isRequired": True}]}
@@ -220,7 +221,8 @@ def cached_semantic(kind, query):
     metas, vectors, words = snapshot[kind]
     q = expanded(query)
     qwords = tokens(q)
-    years = YEAR.findall(query)
+    filters = tmdb.intent(query, kind)
+    years = [filters["year"]] if filters["year"] else YEAR.findall(query)
     v = embeddings(model, [q])[0]
     cosine = vectors @ v
     ranked = []
@@ -242,14 +244,30 @@ def search(kind, query):
     query = " ".join(query.split())[:250]
     if len(query) < 2:
         return []
-    # Prefer an exact title, then semantic matches; no synthetic IDs or metadata.
-    semantic = list(cached_semantic(kind, query))
+    # Run independent sources in parallel when configured. Ordinary title
+    # searches retain exact-title priority, while discovery uses real filters.
+    filters = tmdb.intent(query, kind)
+    years = [filters["year"]] if filters["year"] else YEAR.findall(query)
     title_like = len(query.split()) <= 7
-    direct = direct_title(kind, query) if title_like else []
-    exact = [m for m in direct if normalize(m["name"]) == normalize(query)]
-    years = YEAR.findall(query)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        sem = pool.submit(cached_semantic, kind, query)
+        title = pool.submit(direct_title, kind, query) if title_like else None
+        live = pool.submit(tmdb.search, kind, query) if tmdb.enabled() else None
+        semantic = list(sem.result())
+        direct = title.result() if title else []
+        verified = list(live.result()) if live else []
+    exact = [m for m in direct + verified if normalize(m["name"]) == normalize(query)]
+    # Rank structured, explicitly requested TMDB discovery before semantic
+    # suggestions. Never substitute a TMDB numeric ID for an IMDb identifier.
+    structured = any(filters[k] for k in ("genres", "year", "original_language", "country", "actor", "latest"))
+    if exact:
+        candidates = exact + semantic + verified + direct
+    elif structured and verified:
+        candidates = verified + semantic + direct
+    else:
+        candidates = semantic + verified + direct
     result, seen = [], set()
-    for meta in exact + semantic + direct:
+    for meta in candidates:
         if meta["id"] not in seen and eligible(meta, years):
             result.append(meta)
             seen.add(meta["id"])
@@ -264,7 +282,7 @@ def route(path):
             snapshot = SNAPSHOT
         return 200, {"ok": True, "semanticReady": READY.is_set(),
                      "indexed": {k: len(v[0]) for k,v in (snapshot or {}).items()},
-                     "version": MANIFEST["version"]}
+                     "version": MANIFEST["version"], "tmdbLiveConfigured": tmdb.enabled()}
     match = re.fullmatch(r"/catalog/(movie|series)/n1-ai-search(?:/([^/]+))?\.json", url.path)
     if not match:
         return 404, {"error": "Not found"}
