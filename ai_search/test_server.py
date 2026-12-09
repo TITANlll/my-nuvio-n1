@@ -28,5 +28,37 @@ class SearchTests(unittest.TestCase):
     def test_arabic_aliases(self):
         self.assertIn("space",s.expanded("فيلم عن الفضاء"))
 
+    def test_tmdb_structured_query(self):
+        from ai_search import tmdb
+        filters = tmdb.intent("Saudi comedy series 2026", "series")
+        self.assertEqual(filters["country"], "SA")
+        self.assertEqual(filters["genres"], [35])
+        self.assertEqual(filters["year"], "2026")
+        arabic = tmdb.intent("مسلسل تركي كوميدي", "series")
+        self.assertEqual(arabic["original_language"], "tr")
+        self.assertEqual(arabic["language"], "ar-SA")
+        self.assertEqual(arabic["genres"], [35])
+
+    def test_tmdb_preview_uses_imdb_id_and_blocks_animation(self):
+        from ai_search import tmdb
+        raw = {"id":123,"title":"Space Film","genre_ids":[878],"release_date":"2025-01-01",
+               "poster_path":"/space.jpg","overview":"A space mission"}
+        with patch.object(tmdb,"external_id",return_value="tt1234567"):
+            item=tmdb.preview("movie",raw)
+            self.assertEqual(item["id"],"tt1234567")
+            self.assertEqual(item["releaseInfo"],"2025")
+            self.assertEqual(item["poster"],"https://image.tmdb.org/t/p/w500/space.jpg")
+            self.assertIsNone(tmdb.preview("movie",dict(raw,genre_ids=[16])))
+            self.assertIsNone(tmdb.preview("movie",dict(raw,adult=True)))
+        with patch.object(tmdb,"external_id",return_value=None):
+            self.assertIsNone(tmdb.preview("movie",raw))
+
+    def test_live_discovery_priority_and_duplicate_removal(self):
+        from ai_search import tmdb
+        live = {"id":"tt1234567","type":"series","name":"Saudi Comedy","releaseInfo":"2026"}
+        other = {"id":"tt7654321","type":"series","name":"Other","releaseInfo":"2026"}
+        with patch.object(tmdb,"enabled",return_value=True), patch.object(tmdb,"search",return_value=(live,)), patch.object(s,"cached_semantic",return_value=(other,live)), patch.object(s,"direct_title",return_value=[]):
+            self.assertEqual(s.search("series","Saudi comedy series 2026"),[live,other])
+
 if __name__ == "__main__":
     unittest.main()
