@@ -418,73 +418,6 @@ def topic_entries(hd, streams, keys):
                              "name": stream["name"], "posterShape": "landscape"}
     return sorted(entries.values(), key=lambda m: m["name"].casefold())
 
-# Opt-in quick switch items share a channel list, rather than changing normal
-# channel playback or presenting unrelated channels as normal source fallbacks.
-SWITCH_PREFIX = ITEM + ":switch:"
-SWITCH_VIEWS = (
-    (hd_catalog.CATALOG, "Saudi Arabia"),
-    (MBC_CATALOG, "MBC"),
-    ("gulf-middle-east", "Gulf & Middle East"),
-    (NEWS_CATALOG, "News"),
-    (ECONOMY_CATALOG, "Business"),
-    (DESIGN_CATALOG, "Design"),
-    ("food-cooking", "Food"),
-    ("travel-lifestyle", "Travel"),
-    ("nature-wildlife", "Nature"),
-    ("science-technology", "Science"),
-    ("movies-drama", "Movies & Drama"),
-    (SPORTS_CATALOG, "Sports"),
-    ("turkish-tv", "Turkish"),
-    ("french-tv", "French"),
-    ("spanish-tv", "Spanish"),
-    (KIDS_CATALOG, "Kids"),
-    (INTERNATIONAL_CATALOG, "International"),
-    (UAE_CATALOG, "UAE"),
-    (ALOULA_CATALOG, "Aloula"),
-)
-SWITCH_LABELS = dict(SWITCH_VIEWS)
-
-def switch_members(view, token, channels, hd, base):
-    status, data = _route(f"/{token}/catalog/tv/{view}.json", token, channels, hd, base)
-    if status != 200:
-        return set()
-    return {hd_catalog.key(m["name"]) for m in data.get("metas", [])}
-
-def switch_meta(view, base):
-    return {"id": SWITCH_PREFIX + view, "type": "tv",
-            "name": "Quick Switch • " + SWITCH_LABELS[view],
-            "description": "Start in this category; all other channels remain available in Sources. Choose streams manually.",
-            "posterShape": "landscape",
-            "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
-
-def switch_streams(view, token, channels, hd, base):
-    _, data = _route(f"/{token}/stream/tv/{ITEM}.json", token, channels, hd, base)
-    rows = list(data["streams"])
-    # Include individually verified channels not already represented in the selector.
-    seen = {hd_catalog.key(s["name"]) for s in rows}
-    for identifier, (meta, _) in hd.items():
-        slug = hd_catalog.key(meta["name"])
-        if slug in seen:
-            continue
-        status, data = _route(f"/{token}/stream/tv/{identifier}.json", token, channels, hd, base)
-        if status == 200 and data.get("streams"):
-            rows.append(data["streams"][0])
-            seen.add(slug)
-    membership = {key: switch_members(key, token, channels, hd, base) for key, _ in SWITCH_VIEWS}
-    selected = membership[view]
-    if not selected:
-        return []
-    result, urls = [], set()
-    for row in selector_order(rows):
-        if not row.get("url") or row["url"] in urls:
-            continue
-        urls.add(row["url"])
-        slug = hd_catalog.key(row["name"])
-        category = SWITCH_LABELS[view] if slug in selected else next(
-            (label for key, label in SWITCH_VIEWS if slug in membership[key]), "Other TV")
-        result.append((slug not in selected, dict(row, title=category + " | " + row["name"])))
-    return [row for _, row in sorted(result, key=lambda entry: entry[0])]
-
 CHANNEL_LOGOS = {hd_catalog.key(row["name"]): row["logo"] for row in hd_catalog.LINEUP if row.get("logo")}
 COMPACT_ARTWORK = "/artwork/channel-v1/"
 
@@ -544,7 +477,7 @@ def _route(path, token, channels, hd=None, base=""):
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
             "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.27", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}, *[{"type": "tv", "id": identifier, "name": title, "showInHome": False} for identifier, title, _ in TOPIC_VIEWS]]}
+        return 200, {"id": ADDON_ID, "version": "2.4.28", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}, *[{"type": "tv", "id": identifier, "name": title, "showInHome": False} for identifier, title, _ in TOPIC_VIEWS]]}
     if endpoint.startswith("catalog/tv/") and endpoint.endswith(".json"):
         identifier = endpoint[len("catalog/tv/"):-len(".json")]
         if identifier in TOPIC_KEYS:
@@ -636,17 +569,7 @@ def _route(path, token, channels, hd=None, base=""):
                 return 200, {"streams": [{"name": meta["name"], "title": "Auto HD",
                                          "url": f"{base}/{token}/hd/{identifier}.m3u8"}]}
     if endpoint == "catalog/tv/" + CATALOG + ".json":
-        cards = [switch_meta(view, base) for view, _ in SWITCH_VIEWS
-                 if switch_members(view, token, channels, hd, base)]
-        return 200, {"metas": [meta, *cards]}
-    for resource in ("meta/tv/", "stream/tv/"):
-        if endpoint.startswith(resource + SWITCH_PREFIX) and endpoint.endswith(".json"):
-            view = endpoint[len(resource + SWITCH_PREFIX):-len(".json")]
-            if view not in SWITCH_LABELS or not switch_members(view, token, channels, hd, base):
-                return 404, {"error": "Not found"}
-            if resource == "meta/tv/":
-                return 200, {"meta": switch_meta(view, base)}
-            return 200, {"streams": switch_streams(view, token, channels, hd, base)}
+        return 200, {"metas": [meta]}
     if endpoint == "meta/tv/" + ITEM + ".json":
         return 200, {"meta": meta}
     if endpoint == "stream/tv/" + ITEM + ".json":
