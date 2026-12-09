@@ -29,7 +29,7 @@ MODEL_PATH = os.environ.get("N1_MODEL_PATH", ".n1-search-model")
 INDEX_PATH = os.environ.get("N1_INDEX_PATH", ".n1-search-index")
 CATALOG = "n1-ai-search"
 MANIFEST = {
-    "id": "com.n1.ai.search", "version": "1.1.1", "name": "N1 AI Search",
+    "id": "com.n1.ai.search", "version": "1.1.2", "name": "N1 AI Search",
     "description": "Multilingual semantic search using N1/TMDB and Cinemeta metadata. This product uses the TMDB API but is not endorsed or certified by TMDB. Search only; no streams.",
     "types": list(KINDS), "idPrefixes": ["tt"], "resources": ["catalog"],
     "catalogs": [{"type": kind, "id": CATALOG, "name": "N1 AI Search",
@@ -161,7 +161,12 @@ def build_index(model):
         # Supplement catalog coverage using public metadata, not playback links.
         public_results = list(pool.map(cinema_job, [(kind, genre, 0) for kind in KINDS for genre in genres]))
     records = {}
-    for group in n1_results + public_results:
+    # Include metadata from real title queries for common plot subjects.
+    topic_results=[]
+    topics=("cat","dog","space","time travel","airplane","robot","ocean","dinosaur","detective","family")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        topic_results=list(pool.map(lambda q:[(m,"") for m in direct_title("movie",q)],topics))
+    for group in topic_results + n1_results + public_results:
         for meta, tag in group:
             key = (meta["type"], meta["id"])
             if key not in records:
@@ -184,10 +189,45 @@ def build_index(model):
         snapshots[kind] = ([m for m, _ in pairs], embeddings(model, docs), [tokens(d) for d in docs])
     return snapshots
 
+class RuntimeEncoder:
+    """Memory-mapped distilled token vectors; no model2vec import at runtime."""
+    def __init__(self):
+        import numpy as np
+        from tokenizers import Tokenizer
+        self.np = np
+        self.tokenizer = Tokenizer.from_file(os.path.join(MODEL_PATH,"tokenizer.json"))
+        self.table = np.load(os.path.join(INDEX_PATH,"token_vectors.npy"),mmap_mode="r",allow_pickle=False)
+        self.unknown = self.tokenizer.token_to_id("[UNK]")
+        if self.unknown is None:
+            self.unknown = self.tokenizer.token_to_id("<unk>")
+    def encode(self, texts):
+        vectors = []
+        for text in texts:
+            ids = self.tokenizer.encode(text[:4096],add_special_tokens=False).ids[:512]
+            ids = [i for i in ids if i != self.unknown and 0 <= i < len(self.table)]
+            vectors.append(self.table[ids].mean(axis=0) if ids else self.np.zeros(self.table.shape[1],dtype=self.np.float32))
+        return self.np.asarray(vectors,dtype=self.np.float32)
+
 def prepare_index(model):
     import numpy as np
     os.makedirs(INDEX_PATH, exist_ok=True)
     snapshot = build_index(model)
+    # Export an mmap-friendly table and verify the lightweight inference agrees
+    # with the original model on English and Arabic. If incompatible, lexical
+    # search still starts and the deployment reports the limitation.
+    try:
+        np.save(os.path.join(INDEX_PATH,"token_vectors.npy"),np.asarray(model.embedding,dtype=np.float32),allow_pickle=False)
+        sample = ["cat movie","space travel","فيلم عن القطط","مسلسل تركي كوميدي"]
+        a = embeddings(model,sample)
+        b = embeddings(RuntimeEncoder(),sample)
+        if a.shape != b.shape or float(np.min(np.sum(a*b,axis=1))) < 0.98:
+            raise ValueError("Runtime model mismatch")
+        print("Lightweight encoder parity passed",flush=True)
+    except Exception as exc:
+        file=os.path.join(INDEX_PATH,"token_vectors.npy")
+        if os.path.exists(file):
+            os.remove(file)
+        print("Lightweight encoder unavailable:",type(exc).__name__,flush=True)
     for kind, (metas, vectors, words) in snapshot.items():
         with gzip.open(os.path.join(INDEX_PATH, kind+".json.gz"), "wt", encoding="utf-8") as file:
             json.dump([metas, [sorted(w) for w in words]], file, ensure_ascii=False)
@@ -211,10 +251,13 @@ def refresh():
             SNAPSHOT = snapshot
         if not snapshot:
             raise ValueError("No prebuilt index")
-        MODEL_OBJ = load_model()
         cached_semantic.cache_clear()
-        READY.set()
-        print("N1 AI index ready:", {k:len(v[0]) for k,v in snapshot.items()}, flush=True)
+        print("N1 lexical index ready:", {k:len(v[0]) for k,v in snapshot.items()}, flush=True)
+        if os.path.isfile(os.path.join(INDEX_PATH,"token_vectors.npy")):
+            MODEL_OBJ = RuntimeEncoder()
+            cached_semantic.cache_clear()
+            READY.set()
+            print("N1 AI index ready:", {k:len(v[0]) for k,v in snapshot.items()}, flush=True)
     except Exception as exc:
         INDEX_ERROR = type(exc).__name__
         print("N1 semantic index unavailable; title fallback active:", INDEX_ERROR, flush=True)
@@ -247,7 +290,7 @@ def cached_semantic(kind, query):
         return ()
     metas, vectors, words = snapshot[kind]
     q = expanded(query)
-    qwords = tokens(q)
+    qwords = tokens(title_query(q)) - {"need","want","please","find","give","looking","would","show"}
     filters = tmdb.intent(query, kind)
     years = [filters["year"]] if filters["year"] else YEAR.findall(query)
     cosine = vectors @ embeddings(model, [q])[0] if model is not None else None
@@ -261,7 +304,8 @@ def cached_semantic(kind, query):
         sim = float(cosine[i]) if cosine is not None else 0.0
         if not exact and sim < 0.20 and overlap == 0:
             continue
-        score = (2.0 if exact else 0.0) + 0.70*sim + 0.30*overlap
+        title_overlap = len(qwords & tokens(title)) / max(len(qwords), 1)
+        score = (2.0 if exact else 0.0) + 0.55*sim + 0.45*overlap + 0.55*title_overlap
         ranked.append((score, i))
     ranked.sort(reverse=True)
     return tuple(metas[i] for _,i in ranked[:LIMIT])
@@ -283,7 +327,7 @@ def search(kind, query):
         semantic = list(sem.result())
         direct = title.result() if title else []
         verified = list(live.result()) if live else []
-    exact = [m for m in direct + verified if normalize(m["name"]) == normalize(query)]
+    exact = [m for m in direct + verified if normalize(m["name"]) in {normalize(query),normalize(simplified)}]
     # Rank structured, explicitly requested TMDB discovery before semantic
     # suggestions. Never substitute a TMDB numeric ID for an IMDb identifier.
     structured = any(filters[k] for k in ("genres", "year", "original_language", "country", "actor", "latest"))
@@ -292,7 +336,7 @@ def search(kind, query):
     elif structured and verified:
         candidates = verified + semantic + direct
     else:
-        candidates = semantic + verified + direct
+        candidates = direct + semantic + verified if len(simplified.split()) <= 2 else semantic + verified + direct
     result, seen = [], set()
     for meta in candidates:
         if not meta.get("poster"):
@@ -315,7 +359,10 @@ def route(path):
     match = re.fullmatch(r"/catalog/(movie|series)/n1-ai-search(?:/([^/]+))?\.json", url.path)
     if not match:
         return 404, {"error": "Not found"}
-    extra = parse_qs(match[2] or "", keep_blank_values=True)
+    raw_extra = match[2] or ""
+    # Some clients percent-encode the equals separator too.
+    raw_extra = re.sub(r"^search%3d", "search=", raw_extra, flags=re.I)
+    extra = parse_qs(raw_extra, keep_blank_values=True)
     params = parse_qs(url.query, keep_blank_values=True)
     query = (extra.get("search") or params.get("search") or [""])[0][:250]
     if not query.strip():
@@ -355,6 +402,12 @@ if __name__ == "__main__":
         assert embeddings(model, ["space travel", "السفر عبر الزمن"]).shape[0] == 2
         print("Multilingual model prepared.", flush=True)
         prepare_index(model)
+        refresh()
+        result=search("movie","I need the cat movie")
+        related=[m for m in result if re.search(r"\bcat[s]?\b|\bkitten[s]?\b|\bfeline[s]?\b",m["name"]+" "+str(m.get("description","")),re.I)]
+        print("Cat query verification:",len(result),"results;",len(related),"cat-related; titles:",[m["name"] for m in related[:6]],flush=True)
+        if not related:
+            raise SystemExit("Cat query smoke test failed; refusing to publish")
     else:
         threading.Thread(target=refresh, daemon=True).start()
         ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler).serve_forever()
