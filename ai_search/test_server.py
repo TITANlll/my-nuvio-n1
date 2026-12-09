@@ -76,7 +76,18 @@ class SearchTests(unittest.TestCase):
         cat={"id":"tt1234567","type":"movie","name":"A Cat Movie","poster":"https://example.org/cat.jpg"}
         other={"id":"tt7654321","type":"movie","name":"Other Movie","poster":"https://example.org/other.jpg"}
         with patch.object(s,"cached_semantic",return_value=(other,)),patch.object(s,"direct_title",return_value=[cat]):
-            self.assertEqual(s.search("movie","I need the cat movie"),[cat,other])
+            self.assertEqual(s.search("movie","I need the cat movie"),[cat])
+
+    def test_subject_relevance_and_movie_only(self):
+        cat={"id":"tt1234567","type":"movie","name":"The Adventure","description":"A kitten is lost in the city.","poster":"https://example.org/a.jpg"}
+        catch={"id":"tt7654321","type":"movie","name":"Catch Me If You Can","description":"A con artist evades the FBI.","poster":"https://example.org/b.jpg"}
+        catching={"id":"tt1234568","type":"movie","name":"Catching Fire","description":"A rebellion begins.","poster":"https://example.org/c.jpg"}
+        self.assertEqual(s.subject_intent("movies about cats"),"cat")
+        self.assertEqual(s.subject_intent("فيلم عن القطط"),"cat")
+        self.assertEqual(s.subject_intent("Catwoman"),None)
+        with patch.object(s,"cached_semantic",return_value=(catch,cat)),patch.object(s,"direct_title",return_value=[catch,catching]):
+            self.assertEqual(s.search("movie","I need the cat movie"),[cat])
+            self.assertEqual(s.search("series","I need the cat movie"),[])
 
 if __name__ == "__main__":
     unittest.main()
