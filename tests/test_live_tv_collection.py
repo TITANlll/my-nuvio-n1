@@ -28,11 +28,17 @@ class LiveTVCollectionTests(unittest.TestCase):
             self.assertFalse(new["catalogs"][-1]["showInHome"])
             for f in PRESETS:
                 folder = json.loads((root / f).read_text())[0]["folders"][0]
+                self.assertEqual(folder["title"], "LIVE")
+                self.assertTrue(folder["coverImageUrl"].endswith("/covers/live.png"))
                 for field in ("sources", "catalogSources"):
                     self.assertEqual(folder[field][0]["addonId"], PRIVATE_ADDON_ID)
                     self.assertEqual(folder[field][0]["catalogId"], PRIVATE_CATALOG)
                     self.assertEqual(tuple(s["catalogId"] for s in folder[field]), PRIVATE_CATALOGS)
                     self.assertTrue(all(s["addonId"] == PRIVATE_ADDON_ID for s in folder[field]))
+
+            from PIL import Image
+            with Image.open(root / "covers/live.png") as cover:
+                self.assertEqual(cover.size, (1280, 720))
 
     def test_incomplete_snapshot_rejected(self):
         catalog, detail, streams = self.documents()

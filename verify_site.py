@@ -135,9 +135,11 @@ def verify(base, expected_version=None):
                 if {'name': name, 'types': ['tv'], 'idPrefixes': [LIVE_TV_ITEM]} not in manifest['resources']:
                     raise ValueError('Missing TV playback resource')
             for filename in COLLECTION_PRESETS:
-                folders = [f for c in read_json(f'{base}/{filename}') for f in c['folders'] if f.get('title') == 'TV']
+                folders = [f for c in read_json(f'{base}/{filename}') for f in c['folders'] if f.get('title') == 'LIVE']
                 if len(folders) != 1:
-                    raise ValueError('TV collection tile missing')
+                    raise ValueError('LIVE collection tile missing')
+                if folders[0].get('coverImageUrl') != 'https://titanlll.github.io/my-nuvio-n1/covers/live.png':
+                    raise ValueError('LIVE collection artwork missing')
                 for field in ('catalogSources', 'sources'):
                     sources = folders[0][field]
                     if [(s.get('addonId'), s.get('type'), s.get('catalogId')) for s in sources] != [(PRIVATE_ADDON_ID, 'tv', identifier) for identifier in PRIVATE_CATALOGS]:

@@ -36,6 +36,30 @@ PRIVATE_CATALOGS = (
 )
 MIN_DIRECT = 39
 PRESETS = ("nuvio-collections.json", "nuvio-collections-streaming.json")
+LIVE_COVER = "https://titanlll.github.io/my-nuvio-n1/covers/live.png"
+
+def write_live_cover(root):
+    """Native 16:9 collection artwork; no external logo stretching."""
+    from PIL import Image, ImageDraw, ImageFont
+    size = (2560, 1440)
+    image = Image.new("RGB", size, "#151719")
+    draw = ImageDraw.Draw(image)
+    try:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 320)
+    except OSError:
+        font = ImageFont.load_default(size=320)
+    bounds = draw.textbbox((0, 0), "LIVE", font=font)
+    width, height = bounds[2] - bounds[0], bounds[3] - bounds[1]
+    dot, gap = 76, 68
+    left = (size[0] - dot - gap - width) // 2
+    top = (size[1] - height) // 2
+    center = size[1] // 2
+    draw.ellipse((left, center - dot//2, left + dot, center + dot//2), fill="#F04444")
+    draw.text((left + dot + gap - bounds[0], top - bounds[1]), "LIVE", font=font, fill="#F7F7F7")
+    target = root / "covers/live.png"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    image.resize((1280, 720), Image.Resampling.LANCZOS).save(target, optimize=True)
+
 
 def read_remote(path):
     with urlopen(Request(UPSTREAM + "/" + path, headers={"User-Agent": "N1-Collection-Build/1.0"}), timeout=20) as response:
@@ -93,9 +117,11 @@ def install(root=Path("site"), loader=read_remote):
     updated = {}
     for filename in PRESETS:
         collections = json.loads((root / filename).read_text())
-        folders = [f for c in collections for f in c["folders"] if f.get("title") == "TV"]
+        folders = [f for c in collections for f in c["folders"] if f.get("title") in ("TV", "LIVE")]
         if len(folders) != 1:
             raise ValueError("Expected one TV folder per streaming preset")
+        folders[0]["title"] = "LIVE"
+        folders[0]["coverImageUrl"] = LIVE_COVER
         for field in ("catalogSources", "sources"):
             sources = folders[0][field]
             if not sources or (sources[0].get("type"), sources[0].get("catalogId")) not in (("tv", CATALOG), ("tv", PRIVATE_CATALOG)):
@@ -112,6 +138,7 @@ def install(root=Path("site"), loader=read_remote):
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_live_cover(root)
     print(f"Main addon TV mirror: {direct} direct + {experimental} experimental; one collection-only poster")
 
 if __name__ == "__main__":
