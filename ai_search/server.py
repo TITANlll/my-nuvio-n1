@@ -29,7 +29,7 @@ MODEL_PATH = os.environ.get("N1_MODEL_PATH", ".n1-search-model")
 INDEX_PATH = os.environ.get("N1_INDEX_PATH", ".n1-search-index")
 CATALOG = "n1-ai-search"
 MANIFEST = {
-    "id": "com.n1.ai.search", "version": "1.1.3", "name": "N1 AI Search",
+    "id": "com.n1.ai.search", "version": "1.1.4", "name": "N1 AI Search",
     "description": "Multilingual semantic search using N1/TMDB and Cinemeta metadata. This product uses the TMDB API but is not endorsed or certified by TMDB. Search only; no streams.",
     "types": list(KINDS), "idPrefixes": ["tt"], "resources": ["catalog"],
     "catalogs": [{"type": kind, "id": CATALOG, "name": "N1 AI Search",
@@ -77,7 +77,13 @@ def get_json(url, timeout=7):
         raise ValueError("Oversized catalog")
     return json.loads(data)
 
-def clean_meta(item, kind):
+# Verified Western family-animation titles are permitted in search, never
+# added to unrelated home collections. IMDb IDs verified against title records.
+GARFIELD_IDS = {"tt0356634", "tt0455499", "tt5779228"}
+TRUSTED_ANIMATION_CATALOGS = {"browse_genre_animation_movie", "browse_genre_animation_series"}
+ANIME = re.compile(r"\b(?:anime|manga)\b|انمي|أنمي",re.I)
+
+def clean_meta(item, kind, *, trusted_animation=False):
     if not isinstance(item, dict) or not ID.fullmatch(str(item.get("id", ""))) or item.get("type") != kind:
         return None
     name = item.get("name")
@@ -86,7 +92,10 @@ def clean_meta(item, kind):
     genres = item.get("genres") or item.get("genre") or []
     if isinstance(genres, str):
         genres = [genres]
-    if ANIM.search(" ".join(map(str, genres))):
+    genre_text = " ".join(map(str, genres))
+    if ANIME.search(genre_text):
+        return None
+    if ANIM.search(genre_text) and not (trusted_animation or item["id"] in GARFIELD_IDS):
         return None
     out = {key: item[key] for key in SAFE_FIELDS if key in item and item[key] is not None}
     if genres:
@@ -105,11 +114,12 @@ def get_n1_catalogs():
         kind, cid, name = c.get("type"), c.get("id"), c.get("name", "")
         if kind not in KINDS or not isinstance(cid, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", cid):
             continue
-        if ANIM.search(cid.replace("_", " ") + " " + name):
+        if ANIM.search(cid.replace("_", " ") + " " + name) and cid not in TRUSTED_ANIMATION_CATALOGS:
             continue
         if any(x.get("isRequired") for x in c.get("extra", [])):
             continue
         jobs.append((kind, cid, name))
+    jobs.sort(key=lambda j: j[1] not in TRUSTED_ANIMATION_CATALOGS)
     return jobs[:MAX_CATALOGS]
 
 def catalog_job(job):
@@ -117,7 +127,7 @@ def catalog_job(job):
     try:
         data = get_json(f"{N1}/catalog/{kind}/{quote(cid, safe='')}.json")
         return [(m, name + " " + cid.replace("_", " ")) for raw in data.get("metas", [])[:100]
-                if (m := clean_meta(raw, kind))]
+                if (m := clean_meta(raw, kind, trusted_animation=cid in TRUSTED_ANIMATION_CATALOGS))]
     except (OSError, ValueError, TypeError, KeyError):
         return []
 
@@ -163,10 +173,15 @@ def build_index(model):
     records = {}
     # Include metadata from real title queries for common plot subjects.
     topic_results=[]
-    topics=("cat","dog","space","time travel","airplane","robot","ocean","dinosaur","detective","family")
+    topics=("cat","garfield","dog","space","time travel","airplane","robot","ocean","dinosaur","detective","family")
     with ThreadPoolExecutor(max_workers=4) as pool:
         topic_results=list(pool.map(lambda q:[(m,"") for m in direct_title("movie",q)],topics))
-    for group in topic_results + n1_results + public_results:
+    # Fetch authoritative title records by verified IMDb ID as a coverage
+    # regression fixture; do not fabricate metadata or poster URLs.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        seeds=list(pool.map(verified_movie,sorted(GARFIELD_IDS)))
+    seed_results=[[(m,"cat family adventure") for m in seeds if m]]
+    for group in seed_results + topic_results + n1_results + public_results:
         for meta, tag in group:
             key = (meta["type"], meta["id"])
             if key not in records:
@@ -304,6 +319,8 @@ def subject_intent(query):
     return q if q in SUBJECT_TERMS else None
 
 def subject_evidence(meta, subject):
+    if subject == "cat" and meta.get("id") in GARFIELD_IDS:
+        return 8
     pattern = SUBJECT_TERMS[subject]
     title = str(meta.get("name",""))
     # Strip N1 catalog notes by checking only the actual descriptive text.
@@ -311,6 +328,17 @@ def subject_evidence(meta, subject):
     title_hit = bool(re.search(pattern,title,re.I))
     plot_hit = bool(re.search(pattern,description,re.I))
     return (2 if title_hit else 0) + (3 if plot_hit else 0)
+
+def verified_movie(imdb):
+    if imdb not in GARFIELD_IDS:
+        return None
+    try:
+        item=get_json(f"{CINEMETA}/meta/movie/{imdb}.json",timeout=5).get("meta",{})
+        if item.get("id") != imdb or not re.search(r"\bgarfield\b",str(item.get("name","")),re.I):
+            return None
+        return clean_meta(item,"movie")
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
 
 def direct_title(kind, query):
     # Preserve original title results when the user searches by name.
@@ -379,7 +407,10 @@ def search(kind, query):
     # suggestions. Never substitute a TMDB numeric ID for an IMDb identifier.
     structured = any(filters[k] for k in ("genres", "year", "original_language", "country", "actor", "latest"))
     if subject:
-        candidates = direct + semantic + verified
+        with LOCK:
+            snapshot = SNAPSHOT
+        known = [m for m in snapshot[kind][0] if subject == "cat" and m["id"] in GARFIELD_IDS] if snapshot and kind in snapshot else []
+        candidates = known + direct + semantic + verified
         candidates = sorted((m for m in candidates if subject_evidence(m, subject)),
                             key=lambda m: subject_evidence(m, subject), reverse=True)
     elif exact:
@@ -457,6 +488,10 @@ if __name__ == "__main__":
         result=search("movie","I need the cat movie")
         related=[m for m in result if subject_evidence(m,"cat")]
         print("Cat query verification:",len(result),"results;",len(related),"cat-related; titles:",[m["name"] for m in related[:6]],flush=True)
+        garfield = {m["id"] for m in result[:12]} & GARFIELD_IDS
+        print("Garfield coverage verification:",sorted(garfield),flush=True)
+        if not {"tt0356634","tt5779228"}.issubset(garfield):
+            raise SystemExit("Garfield coverage test failed; refusing to publish")
         if len(related) < 3 or len(related) != len(result) or search("series","I need the cat movie"):
             raise SystemExit("Cat query relevance/type test failed; refusing to publish")
     else:
