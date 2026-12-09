@@ -3,6 +3,7 @@ Model: cnmoro/multilingual-e5-small-distilled-16m (MIT), via Model2Vec.
 No streams, API keys, user profiles, query logs or home catalogs.
 """
 import json
+import gzip
 import math
 import os
 import re
@@ -22,12 +23,13 @@ CINEMETA = "https://v3-cinemeta.strem.io"
 MODEL = "cnmoro/multilingual-e5-small-distilled-16m"
 KINDS = ("movie", "series")
 LIMIT = 24
-MAX_ITEMS = 8000
-MAX_CATALOGS = 150
+MAX_ITEMS = 4000
+MAX_CATALOGS = 100
 MODEL_PATH = os.environ.get("N1_MODEL_PATH", ".n1-search-model")
+INDEX_PATH = os.environ.get("N1_INDEX_PATH", ".n1-search-index")
 CATALOG = "n1-ai-search"
 MANIFEST = {
-    "id": "com.n1.ai.search", "version": "1.1.0", "name": "N1 AI Search",
+    "id": "com.n1.ai.search", "version": "1.1.1", "name": "N1 AI Search",
     "description": "Multilingual semantic search using N1/TMDB and Cinemeta metadata. This product uses the TMDB API but is not endorsed or certified by TMDB. Search only; no streams.",
     "types": list(KINDS), "idPrefixes": ["tt"], "resources": ["catalog"],
     "catalogs": [{"type": kind, "id": CATALOG, "name": "N1 AI Search",
@@ -136,7 +138,9 @@ def load_model():
 def embeddings(model, texts):
     import numpy as np
     # Explicit normalization for cosine similarity; bounded batch size.
-    vectors = np.asarray(model.encode(texts, batch_size=128, show_progress_bar=False), dtype=np.float32)
+    # Model2Vec no longer honors batch_size. Bound actual input sizes explicitly.
+    chunks = [np.asarray(model.encode(texts[i:i+16]), dtype=np.float32) for i in range(0, len(texts), 16)]
+    vectors = np.concatenate(chunks, axis=0)
     return vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-8)
 
 def document(meta, tags):
@@ -180,24 +184,47 @@ def build_index(model):
         snapshots[kind] = ([m for m, _ in pairs], embeddings(model, docs), [tokens(d) for d in docs])
     return snapshots
 
+def prepare_index(model):
+    import numpy as np
+    os.makedirs(INDEX_PATH, exist_ok=True)
+    snapshot = build_index(model)
+    for kind, (metas, vectors, words) in snapshot.items():
+        with gzip.open(os.path.join(INDEX_PATH, kind+".json.gz"), "wt", encoding="utf-8") as file:
+            json.dump([metas, [sorted(w) for w in words]], file, ensure_ascii=False)
+        np.save(os.path.join(INDEX_PATH, kind+".npy"), vectors, allow_pickle=False)
+    print("N1 index prepared:", {k:len(v[0]) for k,v in snapshot.items()}, flush=True)
+
 def refresh():
     global MODEL_OBJ, SNAPSHOT, INDEX_ERROR
-    while True:
-        try:
-            if MODEL_OBJ is None:
-                MODEL_OBJ = load_model()
-            snapshot = build_index(MODEL_OBJ)
-            with LOCK:
-                SNAPSHOT = snapshot
-                INDEX_ERROR = None
-            cached_semantic.cache_clear()
-            READY.set()
-            print("N1 AI index ready:", {k: len(v[0]) for k,v in snapshot.items()}, flush=True)
-            time.sleep(6*3600)
-        except Exception as exc:
-            INDEX_ERROR = type(exc).__name__
-            print("N1 AI index unavailable:", INDEX_ERROR, flush=True)
-            time.sleep(60)
+    try:
+        import numpy as np
+        snapshot = {}
+        for kind in KINDS:
+            file = os.path.join(INDEX_PATH, kind+".json.gz")
+            if not os.path.isfile(file):
+                continue
+            with gzip.open(file, "rt", encoding="utf-8") as source:
+                metas, words = json.load(source)
+            vectors = np.load(os.path.join(INDEX_PATH,kind+".npy"), mmap_mode="r", allow_pickle=False)
+            snapshot[kind] = (metas, vectors, [set(w) for w in words])
+        with LOCK:
+            SNAPSHOT = snapshot
+        if not snapshot:
+            raise ValueError("No prebuilt index")
+        MODEL_OBJ = load_model()
+        cached_semantic.cache_clear()
+        READY.set()
+        print("N1 AI index ready:", {k:len(v[0]) for k,v in snapshot.items()}, flush=True)
+    except Exception as exc:
+        INDEX_ERROR = type(exc).__name__
+        print("N1 semantic index unavailable; title fallback active:", INDEX_ERROR, flush=True)
+
+def title_query(query):
+    q = normalize(query)
+    q = re.sub(r"^(?:i\s+(?:need|want|would like)\s+|(?:please\s+)?(?:find|show|give)\s+me\s+|looking\s+for\s+|ابحث\s+عن\s+|أريد\s+|ابي\s+|أبي\s+)", "", q)
+    q = re.sub(r"^(?:the|a|an)\s+", "", q)
+    q = re.sub(r"\s+(?:movie|movies|film|films|series|show|shows|tv show)$", "", q)
+    return q.strip() or query
 
 def direct_title(kind, query):
     # Preserve original title results when the user searches by name.
@@ -216,15 +243,14 @@ def eligible(meta, years):
 def cached_semantic(kind, query):
     with LOCK:
         snapshot, model = SNAPSHOT, MODEL_OBJ
-    if not snapshot or kind not in snapshot or model is None:
+    if not snapshot or kind not in snapshot:
         return ()
     metas, vectors, words = snapshot[kind]
     q = expanded(query)
     qwords = tokens(q)
     filters = tmdb.intent(query, kind)
     years = [filters["year"]] if filters["year"] else YEAR.findall(query)
-    v = embeddings(model, [q])[0]
-    cosine = vectors @ v
+    cosine = vectors @ embeddings(model, [q])[0] if model is not None else None
     ranked = []
     for i, meta in enumerate(metas):
         if not eligible(meta, years):
@@ -232,7 +258,7 @@ def cached_semantic(kind, query):
         title = normalize(meta["name"])
         exact = title == normalize(query)
         overlap = len(qwords & words[i]) / max(len(qwords), 1)
-        sim = float(cosine[i])
+        sim = float(cosine[i]) if cosine is not None else 0.0
         if not exact and sim < 0.20 and overlap == 0:
             continue
         score = (2.0 if exact else 0.0) + 0.70*sim + 0.30*overlap
@@ -248,10 +274,11 @@ def search(kind, query):
     # searches retain exact-title priority, while discovery uses real filters.
     filters = tmdb.intent(query, kind)
     years = [filters["year"]] if filters["year"] else YEAR.findall(query)
-    title_like = len(query.split()) <= 7
+    simplified = title_query(query)
+    title_like = len(simplified.split()) <= 8
     with ThreadPoolExecutor(max_workers=3) as pool:
         sem = pool.submit(cached_semantic, kind, query)
-        title = pool.submit(direct_title, kind, query) if title_like else None
+        title = pool.submit(direct_title, kind, simplified) if title_like else None
         live = pool.submit(tmdb.search, kind, query) if tmdb.enabled() else None
         semantic = list(sem.result())
         direct = title.result() if title else []
@@ -268,6 +295,8 @@ def search(kind, query):
         candidates = semantic + verified + direct
     result, seen = [], set()
     for meta in candidates:
+        if not meta.get("poster"):
+            continue
         if meta["id"] not in seen and eligible(meta, years):
             result.append(meta)
             seen.add(meta["id"])
@@ -324,7 +353,8 @@ if __name__ == "__main__":
         model = load_model()
         model.save_pretrained(MODEL_PATH)
         assert embeddings(model, ["space travel", "السفر عبر الزمن"]).shape[0] == 2
-        print("Multilingual model prepared.")
+        print("Multilingual model prepared.", flush=True)
+        prepare_index(model)
     else:
         threading.Thread(target=refresh, daemon=True).start()
         ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler).serve_forever()
