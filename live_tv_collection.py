@@ -129,7 +129,7 @@ def install(root=Path("site"), loader=read_remote):
             if any(s.get("type") != "tv" or s.get("addonId") != PRIVATE_ADDON_ID or s.get("catalogId") not in PRIVATE_CATALOGS for s in sources[1:]):
                 raise ValueError("Unexpected additional TV folder source")
             template = dict(sources[0], addonId=PRIVATE_ADDON_ID)
-            folders[0][field] = [dict(template, catalogId=identifier) for identifier in PRIVATE_CATALOGS]
+            folders[0][field] = [dict(template, catalogId=PRIVATE_CATALOG)]
         updated[filename] = collections
     status = json.loads((root / "status.json").read_text())
     status["live_tv"] = {"direct": direct, "experimental": experimental, "source": UPSTREAM,
