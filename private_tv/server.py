@@ -477,7 +477,20 @@ def _route(path, token, channels, hd=None, base=""):
     meta = {"id": ITEM, "type": "tv", "name": "TV-P", "posterShape": "landscape",
             "poster": base.rstrip("/") + "/artwork/live-tv-v1.png"}
     if endpoint == "manifest.json":
-        return 200, {"id": ADDON_ID, "version": "2.4.28", "name": "TV-P", "description": "Personal authorized TV feeds", "types": ["tv"], "resources": ["catalog", {"name": "meta", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}, {"name": "stream", "types": ["tv"], "idPrefixes": [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX, UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]}], "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}, {"type": "tv", "id": hd_catalog.CATALOG, "name": "🇸🇦 Saudi Arabia — HD", "showInHome": False}, {"type": "tv", "id": ECONOMY_CATALOG, "name": "Business & Economy", "showInHome": False}, {"type": "tv", "id": ALOULA_CATALOG, "name": "Aloula — Live", "showInHome": False}, {"type": "tv", "id": UAE_CATALOG, "name": "🇦🇪 UAE — HD", "showInHome": False}, {"type": "tv", "id": MBC_CATALOG, "name": "MBC — HD", "showInHome": False}, {"type": "tv", "id": INTERNATIONAL_CATALOG, "name": "International — HD", "showInHome": False}, {"type": "tv", "id": SPORTS_CATALOG, "name": "Sports — HD", "showInHome": False}, {"type": "tv", "id": NEWS_CATALOG, "name": "International News — HD", "showInHome": False}, {"type": "tv", "id": WORLD_LIFE_CATALOG, "name": "World Life & Nature — HD", "showInHome": False}, {"type": "tv", "id": DESIGN_CATALOG, "name": "Architecture & Design — HD", "showInHome": False}, {"type": "tv", "id": DRAMA_CATALOG, "name": "Drama & Romance — HD", "showInHome": False}, {"type": "tv", "id": KIDS_CATALOG, "name": "Kids — French & Spanish", "showInHome": False}, *[{"type": "tv", "id": identifier, "name": title, "showInHome": False} for identifier, title, _ in TOPIC_VIEWS]]}
+        prefixes = [ITEM, hd_catalog.PREFIX, ECONOMY_PREFIX, ALOULA_PREFIX,
+                    UAE_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX, CHANNEL_PREFIX]
+        return 200, {
+            "id": ADDON_ID,
+            "version": "2.4.29",
+            "name": "TV-P",
+            "description": "Personal authorized TV feeds",
+            "types": ["tv"],
+            "resources": ["catalog", *[
+                {"name": name, "types": ["tv"], "idPrefixes": prefixes}
+                for name in ("meta", "stream")
+            ]],
+            "catalogs": [{"type": "tv", "id": CATALOG, "name": "TV-P", "showInHome": False}],
+        }
     if endpoint.startswith("catalog/tv/") and endpoint.endswith(".json"):
         identifier = endpoint[len("catalog/tv/"):-len(".json")]
         if identifier in TOPIC_KEYS:
@@ -607,9 +620,18 @@ def _route(path, token, channels, hd=None, base=""):
         seen_names = {hd_catalog.key(s["name"]) for s in streams}
         seen_urls = {s.get("url") for s in streams}
         for identifier, (entry, source) in hd.items():
-            if not identifier.startswith((ECONOMY_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX)) or hd_catalog.key(entry["name"]) in seen_names or source in seen_urls:
+            channel = hd_catalog.key(entry["name"])
+            if channel in seen_names or source in seen_urls:
                 continue
-            playback = source if identifier.startswith((INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX)) or hd_catalog.key(entry["name"]) in ECONOMY_DIRECT_FIRST else f"{base}/{token}/hd/{identifier}.m3u8"
+            if identifier.startswith((hd_catalog.PREFIX, ALOULA_PREFIX, UAE_PREFIX)):
+                _, options = _route(f"/{token}/stream/tv/{identifier}.json", token, channels, hd, base)
+                streams.extend(dict(option, name=entry["name"]) for option in options["streams"])
+                seen_names.add(channel)
+                seen_urls.add(source)
+                continue
+            if not identifier.startswith((ECONOMY_PREFIX, INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX)):
+                continue
+            playback = source if identifier.startswith((INTERNATIONAL_PREFIX, SPORTS_PREFIX, KIDS_PREFIX)) or channel in ECONOMY_DIRECT_FIRST else f"{base}/{token}/hd/{identifier}.m3u8"
             streams.append({"name": entry["name"], "title": entry["name"], "url": playback,
                             "description": ("Kids | Languages | HD" if identifier.startswith(KIDS_PREFIX) else "Sports | HD" if identifier.startswith(SPORTS_PREFIX) else "International | HD" if identifier.startswith(INTERNATIONAL_PREFIX) else "Business & Economy | HD"), "behaviorHints": {"notWebReady": True}})
             seen_names.add(hd_catalog.key(entry["name"]))

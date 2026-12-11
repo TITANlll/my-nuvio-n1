@@ -150,7 +150,10 @@ hd.m3u8
         self.assertEqual(len(read("catalog/tv/" + ALOULA_CATALOG + ".json")[1]["metas"]), 2)
         self.assertEqual(read("catalog/tv/saudi-arabia-hd.json")[1]["metas"], [])
         self.assertEqual(read("catalog/tv/business-economy.json")[1]["metas"], [])
-        self.assertEqual(read("stream/tv/n1private:tv.json")[1]["streams"], [])
+        self.assertCountEqual(
+            [item["name"] for item in read("stream/tv/n1private:tv.json")[1]["streams"]],
+            ["Live One", "Live Two"],
+        )
         identifier = ALOULA_PREFIX + "1"
         self.assertEqual(read("meta/tv/" + identifier + ".json")[1]["meta"]["name"], "Live One")
         self.assertEqual(read("stream/tv/" + identifier + ".json")[1]["streams"][0]["url"],
@@ -172,8 +175,9 @@ hd.m3u8
         self.assertEqual(read("catalog/tv/saudi-arabia-hd.json")[1]["metas"], [])
         self.assertEqual(read("catalog/tv/business-economy.json")[1]["metas"], [])
         self.assertEqual(read("catalog/tv/aloula-live.json")[1]["metas"], [])
-        self.assertEqual(read("stream/tv/" + identifier + ".json")[1]["streams"][0]["url"],
-                         base + "/" + key + "/hd/" + identifier + ".m3u8")
+        playback = read("stream/tv/" + identifier + ".json")[1]["streams"][0]
+        self.assertEqual(playback["url"], base + "/" + key + "/hd/" + identifier + ".m3u8")
+        self.assertEqual(read("stream/tv/n1private:tv.json")[1]["streams"], [playback])
         self.assertEqual(route("/wrong/catalog/tv/" + UAE_CATALOG + ".json", key, [], entries)[0], 404)
 
     def test_mbc_collection_reuses_existing_verified_ids(self):
@@ -417,7 +421,7 @@ hd.m3u8
         self.assertEqual({m["name"] for m in result["metas"]}, approved)
 
     def test_topic_catalogs_preserve_selector_and_existing_ids(self):
-        from private_tv.server import TOPIC_VIEWS, CHANNEL_PREFIX, INTERNATIONAL_PREFIX
+        from private_tv.server import CATALOG, CHANNEL_PREFIX, INTERNATIONAL_PREFIX
         token = "x" * 40
         base = "https://example.org"
         original = {"name": "Bahrain TV", "title": "Bahrain TV", "url": base + "/bahrain.m3u8"}
@@ -427,7 +431,7 @@ hd.m3u8
         def read(endpoint):
             return route("/" + token + "/" + endpoint, token, [original, cooking], hd, base)
         manifest = read("manifest.json")[1]
-        self.assertTrue({i for i, _, _ in TOPIC_VIEWS}.issubset({x["id"] for x in manifest["catalogs"]}))
+        self.assertEqual([catalog["id"] for catalog in manifest["catalogs"]], [CATALOG])
         self.assertIn(CHANNEL_PREFIX, manifest["resources"][1]["idPrefixes"])
         self.assertEqual(read("catalog/tv/gulf-middle-east.json")[1]["metas"][0]["id"], CHANNEL_PREFIX + "bahraintv")
         self.assertEqual(read("stream/tv/" + CHANNEL_PREFIX + "bahraintv.json")[1]["streams"], [original])
