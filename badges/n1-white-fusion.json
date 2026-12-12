@@ -31,6 +31,13 @@
     {
       "borderColor": "#000000",
       "color": "#000000",
+      "id": "n1-processing",
+      "isExpanded": true,
+      "name": "Processing"
+    },
+    {
+      "borderColor": "#000000",
+      "color": "#000000",
       "id": "imax",
       "isExpanded": false,
       "name": "IMAX"
@@ -621,7 +628,7 @@
     {
       "id": "q-r",
       "name": "Remux",
-      "groupId": "gq",
+      "groupId": "n1-processing",
       "isEnabled": true,
       "pattern": "(?i)(?:^(?=[\\s\\S]*⁣‌‌‍‌‌‌‍‌⁤)[\\s\\S]*$|^(?![\\s\\S]*(?:⁣‌‌‍‌‌‌‍‌⁤|⁣‌‌‍‌‌‌‍‍⁤|⁣‌‌‍‌‌‍‌‌⁤|⁣‌‌‍‌‌‍‌‍⁤|⁣‌‌‍‌‌‍‍‌⁤|⁣‌‌‍‌‌‍‍‍⁤|⁣‌‌‍‌‍‌‌‌⁤|⁣‌‌‍‌‍‌‌‍⁤|⁣‌‌‍‌‍‌‍‌⁤|⁣‌‌‍‌‍‌‍‍⁤|⁣‌‌‍‌‍‍‌‌⁤|⁣‌‌‍‌‍‍‌‍⁤))[\\s\\S]*(?:(?<![a-z0-9])(?:(?:bd|uhd)[-_. ]?)?remux(?=$|[^a-z0-9])))",
       "imageURL": "https://raw.githubusercontent.com/kingsizew/badges/main/badge-images/quality/remux.png?rev=5557b3733355",
@@ -636,7 +643,7 @@
       "name": "BluRay",
       "groupId": "gq",
       "isEnabled": true,
-      "pattern": "(?i)(?:^(?=[\\s\\S]*⁣‌‌‍‌‌‌‍‍⁤)[\\s\\S]*$|^(?![\\s\\S]*(?:⁣‌‌‍‌‌‌‍‌⁤|⁣‌‌‍‌‌‌‍‍⁤|⁣‌‌‍‌‌‍‌‌⁤|⁣‌‌‍‌‌‍‌‍⁤|⁣‌‌‍‌‌‍‍‌⁤|⁣‌‌‍‌‌‍‍‍⁤|⁣‌‌‍‌‍‌‌‌⁤|⁣‌‌‍‌‍‌‌‍⁤|⁣‌‌‍‌‍‌‍‌⁤|⁣‌‌‍‌‍‌‍‍⁤|⁣‌‌‍‌‍‍‌‌⁤|⁣‌‌‍‌‍‍‌‍⁤))(?:(?<![\\s\\S])(?![\\s\\S]*(?:(?<![a-z0-9])(?:(?:bd|uhd)?remux)(?=$|[^a-z0-9])))[\\s\\S]*(?:(?<![a-z0-9])(?:bluray|blu[-_. ]?ray|bdrip|brrip|bdmux|bd(?:720|1080|2160)?p?)(?=$|[^a-z0-9]))))",
+      "pattern": "(?i)(?:(?:^(?=[\\s\\S]*⁣‌‌‍‌‌‌‍‍⁤)[\\s\\S]*$|^(?![\\s\\S]*(?:⁣‌‌‍‌‌‌‍‌⁤|⁣‌‌‍‌‌‌‍‍⁤|⁣‌‌‍‌‌‍‌‌⁤|⁣‌‌‍‌‌‍‌‍⁤|⁣‌‌‍‌‌‍‍‌⁤|⁣‌‌‍‌‌‍‍‍⁤|⁣‌‌‍‌‍‌‌‌⁤|⁣‌‌‍‌‍‌‌‍⁤|⁣‌‌‍‌‍‌‍‌⁤|⁣‌‌‍‌‍‌‍‍⁤|⁣‌‌‍‌‍‍‌‌⁤|⁣‌‌‍‌‍‍‌‍⁤))(?:(?<![\\s\\S])(?![\\s\\S]*(?:(?<![a-z0-9])(?:(?:bd|uhd)?remux)(?=$|[^a-z0-9])))[\\s\\S]*(?:(?<![a-z0-9])(?:bluray|blu[-_. ]?ray|bdrip|brrip|bdmux|bd(?:720|1080|2160)?p?)(?=$|[^a-z0-9]))))|^(?=[\\s\\S]*(?<![a-z0-9])(?:blu[-_. ]?ray|bd[-_. ]?remux)(?![a-z0-9]))(?=[\\s\\S]*(?:(?<![a-z0-9])(?:(?:bd|uhd)[-_. ]?)?remux(?![a-z0-9])|⁣‌‌‍‌‌‌‍‌⁤))[\\s\\S]*$)",
       "imageURL": "https://raw.githubusercontent.com/kingsizew/badges/main/badge-images/quality/bluray.png?rev=31c1db1be19c",
       "tagColor": "#000000",
       "borderColor": "#FFFFFF",
