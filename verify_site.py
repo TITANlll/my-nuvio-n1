@@ -2,6 +2,7 @@
 import json
 import sys
 import argparse
+from favorite_actors import IDS as FAVORITE_IDS
 from weekly_trakt import IDS as WEEKLY_IDS
 from lifetime_viewers import IDS as LIFETIME_IDS
 from worldwide_box_office import SPEC as BOX_SPEC
@@ -108,6 +109,11 @@ def verify(base, expected_version=None):
             expected_home.add(BOX_SPEC['id'])
         elif any(c['id'] == BOX_SPEC['id'] for c in catalogs):
             raise ValueError('Unverified box office must not be published')
+    if modern_home and tuple(map(int, expected_version.split('.'))) >= (1, 10, 30):
+        favorite_status = {s['id']: s['status'] for s in status if s['id'] in FAVORITE_IDS}
+        if set(favorite_status) != FAVORITE_IDS or any(v not in ('held', 'active') for v in favorite_status.values()):
+            raise ValueError('Missing favorite actor source status')
+        expected_home.update(k for k, v in favorite_status.items() if v == 'active')
     if strict_home and {c['id'] for c in catalogs if c.get('showInHome') is True} != expected_home:
         raise ValueError('Unexpected Home catalog set')
     seen = set()
@@ -157,6 +163,8 @@ def verify(base, expected_version=None):
             if (detail.get('id') != ident or not streams or
                     not streams[0].get('externalUrl', '').startswith('https://shahid.mbc.net/ar/')):
                 raise ValueError('Missing official Shahid watch link')
+        if catalog['id'] in FAVORITE_IDS and len({m['id'] for m in metas}) != len(metas):
+            raise ValueError('Duplicate favorite actor title')
         if not metas:
             raise ValueError('Catalog has no entries')
         if catalog['id'] in LIFETIME_IDS | {BOX_SPEC['id']}:
