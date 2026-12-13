@@ -38,6 +38,7 @@ import weekly_trakt
 import lifetime_viewers
 import worldwide_box_office
 import netflix_coming
+import favorite_actors
 from netflix_everything import style_netflix_catalog, top_today_poster_url
 from netflix_sources import (NetflixTitle, VERIFIED_IMDB, parse_saudi_chart,
                              parse_saudi_genre_rows)
@@ -60,7 +61,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.29'
+ADDON_VERSION = '1.10.30'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -142,7 +143,7 @@ def catalog_plan():
     for row in original:
         plan.append(row)
         plan.extend(after.get(row['id'], []))
-    return (weekly_trakt.DEFINITIONS + lifetime_viewers.DEFINITIONS if TRAKT_CLIENT_ID else []) + ([worldwide_box_office.SPEC] if BOX_OFFICE_ENABLED else []) + plan + turkish_rows.definitions() + build_browse_catalogs(labels, TODAY)
+    return (weekly_trakt.DEFINITIONS + lifetime_viewers.DEFINITIONS if TRAKT_CLIENT_ID else []) + ([worldwide_box_office.SPEC] if BOX_OFFICE_ENABLED else []) + plan + turkish_rows.definitions() + build_browse_catalogs(labels, TODAY) + favorite_actors.DEFINITIONS
 
 
 def fetch(url, *, headers=None, retries=3, timeout=40):
@@ -1135,8 +1136,15 @@ def fetch_mdblist_cinema(spec):
     return rows
 
 
+@lru_cache(maxsize=1)
+def favorite_actor_builder():
+    return favorite_actors.CatalogBuilder(tmdb, preview, TODAY)
+
+
 def catalog(spec, netflix=None):
     mode=spec['mode']
+    if mode == 'favorite_actors':
+        return favorite_actor_builder().row(spec, LIMIT)
     if mode == 'box_office':
         return worldwide_box_office.chart(TODAY, os.environ.get('APISH_API_KEY', ''), fetch, tmdb, preview)
     if mode == 'trakt_lifetime':
@@ -1350,7 +1358,7 @@ def publish_catalog(stage, spec, rows):
     entry = {key: spec[key] for key in ('type', 'id', 'name')}
     entry['name'] = spec['name'] if spec['mode'] == 'shahid_public' else COLLECTION_ROW_TITLES.get(spec['id'], spec['name'])
     # Keep every catalog addressable from collections, but off the default Home.
-    entry['showInHome'] = spec['id'] in weekly_trakt.IDS | lifetime_viewers.IDS or spec['id'] == worldwide_box_office.SPEC['id']
+    entry['showInHome'] = spec['id'] in weekly_trakt.IDS | lifetime_viewers.IDS or spec['id'] == worldwide_box_office.SPEC['id'] or spec['id'] in favorite_actors.IDS
     # Weekly rows use BetterPosters directly when the TV Home override is off.
     # Do not replace the custom Box Office posters or collection artwork.
     if spec['id'] in weekly_trakt.IDS:
@@ -1526,6 +1534,7 @@ def main(shahid=None):
         raise SystemExit('PAGE_URL must be your real public HTTPS website URL')
     if not (API_KEY or TOKEN):
         raise SystemExit('Configure TMDB_API_KEY or TMDB_BEARER_TOKEN as a private GitHub Actions secret')
+    favorite_actor_builder.cache_clear()
     # Netflix top ranks: if the upstream TSV fails, do NOT relabel TMDB as the Netflix Top 10.
     try:
         netflix=get_netflix_rows()
