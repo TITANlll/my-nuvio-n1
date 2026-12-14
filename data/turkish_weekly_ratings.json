@@ -1,6 +1,6 @@
 {
   "source": "https://turkish.vartolo.net/weekly-recap/",
-  "week_ending": "2026-11-22",
+  "week_ending": "2026-12-13",
   "entries": [
     {
       "rank": 1,
@@ -10,21 +10,22 @@
     },
     {
       "rank": 2,
-      "series": "UZAK SEHIR",
-      "network": "Kanal D",
-      "imdb_id": "tt34063491"
-    },
-    {
-      "rank": 3,
       "series": "YERALTI",
       "network": "NOW",
       "imdb_id": "tt39222526"
     },
     {
+      "rank": 3,
+      "series": "UZAK SEHIR",
+      "network": "Kanal D",
+      "imdb_id": "tt34063491"
+    },
+    {
       "rank": 4,
-      "series": "SEVDAN BIR ATES",
-      "network": "Show TV",
-      "imdb_id": "tt43723646"
+      "series": "SUSUZ YAZ",
+      "network": "Kanal D",
+      "imdb_id": "tt45737169",
+      "tmdb_id": 340591
     },
     {
       "rank": 5,
@@ -53,15 +54,15 @@
     },
     {
       "rank": 9,
-      "series": "SEVDIGIM SENSIN",
-      "network": "STAR TV",
-      "imdb_id": "tt38987259"
+      "series": "GULLER VE GUNAHLAR",
+      "network": "Kanal D",
+      "imdb_id": "tt38074086"
     },
     {
       "rank": 10,
-      "series": "GONUL DAGI",
-      "network": "TRT1",
-      "imdb_id": "tt12872884"
+      "series": "SEVDAN BIR ATES",
+      "network": "Show TV",
+      "imdb_id": "tt43723646"
     }
   ]
 }

@@ -7,6 +7,20 @@ import re
 import unicodedata
 
 WEEKLY_URL = 'https://turkish.vartolo.net/weekly-recap/'
+# Original Turkish launch trailers and previews from official channels, keyed by series.
+OFFICIAL_PROMOS = {
+    'tt38647499': 'QwbAv4zQoX8',  # TASACAK BU DENIZ
+    'tt39222526': '4LYAsBmy5Ck',  # YERALTI
+    'tt34063491': 'MX45E-lE1yY',  # UZAK SEHIR
+    'tt45737169': 'QZrnKu_ddd8',  # SUSUZ YAZ
+    'tt39333720': 'X6VQ_Khdpcc',  # OMUR USTA
+    'tt43583640': 'gbsZ63AaTQk',  # ALTI USTU ISTANBUL
+    'tt42764103': 'u_Q--z-WqZo',  # DAHA 17
+    'tt21764074': '0vGPMNhG3Hc',  # KIZILCIK SERBETI
+    'tt38074086': 'Gwf0GjyLFNE',  # GULLER VE GUNAHLAR
+    'tt43723646': '7ryXDPAKxGw',  # SEVDAN BIR ATES
+}
+
 # Resolve the network from a known production, checking its name and country.
 NETWORKS = {'atv': ('ATV', 'Kuruluş Osman'), 'kanal_d': ('Kanal D', 'Yargı'),
             'show_tv': ('Show TV', 'Kızılcık Şerbeti'), 'star_tv': ('Star TV', 'Yalı Çapkını'),
@@ -90,6 +104,10 @@ def row(spec, today, fetch, tmdb, discover, preview, limit, numbered_poster):
                 if item:
                     item['poster'] = numbered_poster(show['id'], 'series', rank=rank)
                     result.append(item)
+        for item in result:
+            key = OFFICIAL_PROMOS.get(item['id'])
+            if key:
+                item['trailers'] = [{'source': key, 'type': 'Trailer'}]
         return result, '' if result else 'Awaiting a dated chart with matched series'
 
     params = {'with_original_language': 'tr', 'with_origin_country': 'TR', 'sort_by': 'popularity.desc'}
