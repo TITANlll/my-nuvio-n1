@@ -28,6 +28,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from http.client import IncompleteRead
 from arabic_details import title_details
+import multilingual_metadata
 from browse_catalogs import BROWSE_GROUPS, BROWSE_PAGE_SIZE, build_browse_catalogs
 import shahid_public
 from shahid_home_rows import build_shahid_home_rows
@@ -169,7 +170,7 @@ def tmdb(path, params=None, *, cache=True):
     global tmdb_next_request
     if not (API_KEY or TOKEN):
         raise RuntimeError('TMDB_API_KEY or TMDB_BEARER_TOKEN is required')
-    query = {'language':'en-US', **(params or {})}
+    query = {k: v for k, v in {'language':'en-US', **(params or {})}.items() if v is not None}
     if API_KEY:
         query['api_key'] = API_KEY
     url = 'https://api.themoviedb.org/3' + path + '?' + urlencode(query)
@@ -1695,6 +1696,7 @@ def main(shahid=None):
                 ) from None
         if not active:
             raise SystemExit('No catalogs could be populated; keeping previous website untouched')
+        multilingual_metadata.publish(stage, detail_ids, tmdb, write_json)
         manifest={'id':'com.mynuvio.buildn1','version':ADDON_VERSION,'name':'My Nuvio · Build N1',
           'description':'Personal discovery catalogs. Genuine Netflix weekly positions, TMDB classifications, verified-only exclusives. No playback or subtitle streams. BetterPosters remains separate.',
           'types':['movie','series'],'resources':['catalog'],
