@@ -49,7 +49,7 @@ class BuildTests(unittest.TestCase):
         for spec, entry in zip(expected, manifest['catalogs']):
             descriptor = {k: spec[k] for k in ('type', 'id', 'name')}
             descriptor['name'] = g.COLLECTION_ROW_TITLES.get(spec['id'], spec['name'])
-            descriptor['showInHome'] = spec['id'] in g.favorite_actors.IDS
+            descriptor['showInHome'] = False
             if spec['group'] in BROWSE_GROUPS:
                 descriptor['extra'] = [{'name': 'skip', 'isRequired': False}]
             self.assertEqual(entry, descriptor)
@@ -62,10 +62,10 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(status['netflix_home_planned'], 6)
         self.assertEqual(status['netflix_release_planned'], 2)
         self.assertEqual(status['netflix_public_planned'], 13)
-        self.assertEqual(status['planned'], 136)
-        self.assertEqual(len(status['catalogs']), 136)
+        self.assertEqual(status['planned'], 131)
+        self.assertEqual(len(status['catalogs']), 131)
         groups = json.loads((self.out / 'grouping-plan.json').read_text())
-        self.assertEqual(sum(map(len, groups.values())), 136)
+        self.assertEqual(sum(map(len, groups.values())), 131)
         self.assertEqual(next(iter(groups)), 'BetterPosters Discovery')
         self.assertIn(g.BASE + '/manifest.json', (self.out / 'index.html').read_text())
 
@@ -128,8 +128,8 @@ class BuildTests(unittest.TestCase):
         originals = {(r['type'], r['id']) for r in g.ALL}
         self.assertFalse(originals & {(r['type'], r['id']) for r in rows})
         planned = g.catalog_plan()
-        self.assertEqual(len(planned), 136)
-        self.assertEqual(len({(r['type'], r['id']) for r in planned}), 136)
+        self.assertEqual(len(planned), 131)
+        self.assertEqual(len({(r['type'], r['id']) for r in planned}), 131)
         for r in rows:
             self.assertEqual(sum(p['id'] == r['id'] for p in planned), 1)
 
@@ -146,7 +146,7 @@ class BuildTests(unittest.TestCase):
                             for r in rows))
         self.assertTrue(all('TMDB' in r['name'] for r in rows))
         self.assertFalse(any('official' in r['name'].lower() for r in rows))
-        self.assertEqual(len(g.catalog_plan()), 136)
+        self.assertEqual(len(g.catalog_plan()), 131)
         self.assertFalse({(r['type'], r['id']) for r in rows} &
                          {(r['type'], r['id']) for r in g.ALL})
 

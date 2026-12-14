@@ -61,7 +61,7 @@ TMDB_REQUEST_INTERVAL = 1 / 25
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.30'
+ADDON_VERSION = '1.10.31'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -143,7 +143,7 @@ def catalog_plan():
     for row in original:
         plan.append(row)
         plan.extend(after.get(row['id'], []))
-    return (weekly_trakt.DEFINITIONS + lifetime_viewers.DEFINITIONS if TRAKT_CLIENT_ID else []) + ([worldwide_box_office.SPEC] if BOX_OFFICE_ENABLED else []) + plan + turkish_rows.definitions() + build_browse_catalogs(labels, TODAY) + favorite_actors.DEFINITIONS
+    return (weekly_trakt.DEFINITIONS + lifetime_viewers.DEFINITIONS if TRAKT_CLIENT_ID else []) + ([worldwide_box_office.SPEC] if BOX_OFFICE_ENABLED else []) + plan + turkish_rows.definitions() + build_browse_catalogs(labels, TODAY)
 
 
 def fetch(url, *, headers=None, retries=3, timeout=40):
@@ -1358,7 +1358,7 @@ def publish_catalog(stage, spec, rows):
     entry = {key: spec[key] for key in ('type', 'id', 'name')}
     entry['name'] = spec['name'] if spec['mode'] == 'shahid_public' else COLLECTION_ROW_TITLES.get(spec['id'], spec['name'])
     # Keep every catalog addressable from collections, but off the default Home.
-    entry['showInHome'] = spec['id'] in weekly_trakt.IDS | lifetime_viewers.IDS or spec['id'] == worldwide_box_office.SPEC['id'] or spec['id'] in favorite_actors.IDS
+    entry['showInHome'] = spec['id'] in weekly_trakt.IDS | lifetime_viewers.IDS or spec['id'] == worldwide_box_office.SPEC['id']
     # Weekly rows use BetterPosters directly when the TV Home override is off.
     # Do not replace the custom Box Office posters or collection artwork.
     if spec['id'] in weekly_trakt.IDS:

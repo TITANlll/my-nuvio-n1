@@ -109,11 +109,14 @@ def verify(base, expected_version=None):
             expected_home.add(BOX_SPEC['id'])
         elif any(c['id'] == BOX_SPEC['id'] for c in catalogs):
             raise ValueError('Unverified box office must not be published')
-    if modern_home and tuple(map(int, expected_version.split('.'))) >= (1, 10, 30):
+    if expected_version == '1.10.30':
         favorite_status = {s['id']: s['status'] for s in status if s['id'] in FAVORITE_IDS}
         if set(favorite_status) != FAVORITE_IDS or any(v not in ('held', 'active') for v in favorite_status.values()):
             raise ValueError('Missing favorite actor source status')
         expected_home.update(k for k, v in favorite_status.items() if v == 'active')
+    if modern_home and tuple(map(int, expected_version.split('.'))) >= (1, 10, 31):
+        if any(c['id'] in FAVORITE_IDS for c in catalogs) or any(s['id'] in FAVORITE_IDS for s in status):
+            raise ValueError('Favorite Actors must be published only by the independent addon')
     if strict_home and {c['id'] for c in catalogs if c.get('showInHome') is True} != expected_home:
         raise ValueError('Unexpected Home catalog set')
     seen = set()

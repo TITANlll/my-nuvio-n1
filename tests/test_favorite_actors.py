@@ -21,11 +21,7 @@ class FavoriteActorsTests(unittest.TestCase):
         self.assertEqual(len(f.CONFIG['actors']), 67)
         self.assertEqual(len(set(map(f.normalized, f.CONFIG['actors']))), 67)
         self.assertEqual(len(f.IDS), 5)
-        self.assertTrue(f.IDS <= {s['id'] for s in g.catalog_plan()})
-        with TemporaryDirectory() as temp:
-            for spec in f.DEFINITIONS:
-                card = {'id': 'tt1', 'type': spec['type'], 'name': 'Example'}
-                self.assertTrue(g.publish_catalog(Path(temp), spec, [card])['showInHome'])
+        self.assertTrue(f.IDS.isdisjoint({s['id'] for s in g.catalog_plan()}))
 
     def test_strict_identity_and_ambiguity(self):
         with self.assertRaises(ValueError):
