@@ -21,14 +21,25 @@ IDS = frozenset(spec['id'] for spec in DEFINITIONS)
 def normalized(name):
     return ''.join(c for c in unicodedata.normalize('NFKD', name.casefold()) if c.isalnum())
 
-def resolve_people(tmdb, names):
+def resolve_people(tmdb, names, *, use_external_ids=False):
     ids = set()
     for name in names:
-        result = tmdb('/search/person', {'query': name, 'include_adult': 'false'})
-        matches = {p['id'] for p in result['results']
-                   if p.get('known_for_department') == 'Acting'
-                   and not p.get('adult')
-                   and normalized(p.get('name', '')) == normalized(name)}
+        # Resolve approved actors through stable IMDb identities first in live
+        # builds. A candidate ID is not trusted until TMDB returns the matching name.
+        matches = set()
+        if use_external_ids:
+            imdb = CONFIG.get('imdb_identity_candidates', {}).get(name)
+            if imdb:
+                result = tmdb('/find/' + imdb, {'external_source': 'imdb_id'})
+                matches = {p['id'] for p in result.get('person_results', [])
+                           if not p.get('adult')
+                           and normalized(p.get('name', '')) == normalized(name)}
+        if not matches:
+            result = tmdb('/search/person', {'query': name, 'include_adult': 'false'})
+            matches = {p['id'] for p in result['results']
+                       if p.get('known_for_department', 'Acting') == 'Acting'
+                       and not p.get('adult')
+                       and normalized(p.get('name', '')) == normalized(name)}
         if len(matches) != 1 or ids.intersection(matches):
             raise ValueError('Favorite actor identity unresolved or ambiguous: ' + name)
         ids.update(matches)
@@ -76,7 +87,7 @@ def top_cast(credits, ids, limit):
 class CatalogBuilder:
     def __init__(self, tmdb, preview, today, names=None):
         self.tmdb, self.preview, self.today = tmdb, preview, today
-        self.ids = resolve_people(tmdb, CONFIG['actors'] if names is None else names)
+        self.ids = resolve_people(tmdb, CONFIG['actors'] if names is None else names, use_external_ids=names is None)
         self.pool = candidates(tmdb, self.ids)
         self.checked = {}
 

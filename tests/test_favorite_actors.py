@@ -61,3 +61,16 @@ class FavoriteActorsTests(unittest.TestCase):
         self.assertTrue(f.top_cast({'cast': [{'id': 1, 'order': 4}]}, {1}, 5))
         self.assertFalse(f.top_cast({'cast': [{'id': 1, 'order': 5}]}, {1}, 5))
         self.assertFalse(f.top_cast({'cast': [{'id': 1}]}, {1}, 5))
+
+    def test_external_identity_pin_and_wrong_name_rejected(self):
+        def api(path, params=None):
+            if path == '/find/nm0000093':
+                return {'person_results': [{'id': 287, 'name': 'Brad Pitt'}]}
+            raise AssertionError(path)
+        self.assertEqual(f.resolve_people(api, ['Brad Pitt'], use_external_ids=True), {287})
+        def wrong(path, params=None):
+            if path.startswith('/find/'):
+                return {'person_results': [{'id': 1, 'name': 'Wrong Actor'}]}
+            return {'results': []}
+        with self.assertRaises(ValueError):
+            f.resolve_people(wrong, ['Brad Pitt'], use_external_ids=True)
