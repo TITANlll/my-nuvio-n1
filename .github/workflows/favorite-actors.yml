@@ -1,0 +1,64 @@
+name: Publish Favorite Actors independently
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '46 5 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'favorite_actors.py'
+      - 'data/favorite_actors.json'
+      - 'publish_favorite_actors.py'
+      - 'tests/test_independent_favorite_actors.py'
+      - '.github/workflows/favorite-actors.yml'
+permissions:
+  contents: read
+concurrency:
+  group: favorite-actors-static-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow==11.3.0 openpyxl==3.1.5
+      - name: Test independent catalogs
+        run: |
+          python -m unittest discover -s tests -p 'test_favorite_actors.py' -v
+          python -m unittest discover -s tests -p 'test_independent_favorite_actors.py' -v
+      - name: Generate TMDB-only catalogs
+        env:
+          TMDB_BEARER_TOKEN: ${{ secrets.TMDB_BEARER_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: python publish_favorite_actors.py "$RUNNER_TEMP/favorite-site"
+      - name: Publish validated files to dedicated output branch
+        run: |
+          set -euo pipefail
+          branch=favorite-actors-published
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            git fetch --depth=1 origin "$branch"
+            git switch -C "$branch" FETCH_HEAD
+            git rm -r --ignore-unmatch .
+          else
+            code=$?
+            test "$code" -eq 2
+            git switch --orphan "$branch"
+          fi
+          test "$(git branch --show-current)" = "$branch"
+          cp -a "$RUNNER_TEMP/favorite-site/." .
+          git add manifest.json status.json catalog
+          if git diff --cached --quiet; then
+            echo 'No catalog changes'
+          else
+            git commit -m 'Refresh validated Favorite Actors catalogs'
+            git push origin "HEAD:refs/heads/$branch"
+          fi
