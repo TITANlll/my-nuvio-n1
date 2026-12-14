@@ -10,10 +10,11 @@ import favorite_actors as f
 import generate as g
 
 ADDON_ID = 'com.mynuvio.favoriteactors'
-VERSION = '1.0.0'
+VERSION = '1.0.1'
+ROW_LIMIT = 50
 REQUIRED = {s['id'] for s in f.DEFINITIONS if s['sort'] != 'coming'}
 
-def build(out, builder, limit=15):
+def build(out, builder, limit=ROW_LIMIT):
     out = Path(out)
     output = []
     status = []
@@ -61,7 +62,7 @@ def main(out):
         if len(builder.ids) != len(f.CONFIG['actors']):
             raise ValueError('Actor identity count mismatch')
         print(f'Resolved {len(builder.ids)} approved actor identities', flush=True)
-        for row in build(out, builder, g.LIMIT):
+        for row in build(out, builder, ROW_LIMIT):
             print(row['id'], row['status'], row['entries'], flush=True)
     except HTTPError as e:
         raise SystemExit(f'Favorite Actors TMDB request failed: HTTP {e.code}') from None

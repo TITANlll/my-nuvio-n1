@@ -33,3 +33,14 @@ class IndependentFavoriteTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'No eligible released titles'):
                 p.build(t, Empty())
             self.assertFalse((Path(t) / 'manifest.json').exists())
+
+    def test_default_limit_is_fifty_for_every_row(self):
+        class Recording(MockBuilder):
+            calls = []
+            def row(self, spec, limit):
+                self.calls.append(limit)
+                return super().row(spec, limit)
+        with tempfile.TemporaryDirectory() as t:
+            builder = Recording()
+            p.build(t, builder)
+            self.assertEqual(builder.calls, [50] * len(f.DEFINITIONS))
