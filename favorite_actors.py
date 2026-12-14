@@ -7,6 +7,8 @@ from urllib.error import HTTPError
 
 CONFIG = json.loads((Path(__file__).parent / 'data' / 'favorite_actors.json').read_text())
 GROUP = 'Favorite Actors'
+BEST_MIN_VOTES = 500
+BEST_MIN_RUNTIME = 60
 DEFINITIONS = [
     {'id': 'favorite_actors_new_movies', 'name': 'New From My Favorite Actors', 'type': 'movie', 'sort': 'new'},
     {'id': 'favorite_actors_best_movies', 'name': 'Best of My Favorite Actors', 'type': 'movie', 'sort': 'best'},
@@ -67,6 +69,13 @@ def eligible(kind, item, today, mode, min_rating):
     if not day or not genres or 16 in genres or item.get('adult') or item.get('video'):
         return False
     score = item.get('vote_average') or 0
+    if mode == 'best':
+        # Require an established audience and exclude documentaries, including
+        # mixed-genre documentaries. Runtime is checked on detailed metadata.
+        if 99 in genres or (item.get('vote_count') or 0) < BEST_MIN_VOTES:
+            return False
+        if 'runtime' in item and (item.get('runtime') or 0) < BEST_MIN_RUNTIME:
+            return False
     if mode == 'coming':
         # Unreleased, unrated titles are the sole exception to the rating floor.
         return day > today and (not item.get('vote_count') or score >= min_rating)
@@ -118,6 +127,8 @@ class CatalogBuilder:
             detail = self.checked_title(kind, item['id'])
             if not detail or not eligible(kind, detail, self.today, mode, minimum):
                 continue
+            if mode == 'best' and (detail.get('runtime') or 0) < BEST_MIN_RUNTIME:
+                continue
             imdb = detail.get('external_ids', {}).get('imdb_id')
             if not isinstance(imdb, str) or not imdb.startswith('tt') or not imdb[2:].isdigit():
                 continue
@@ -126,4 +137,9 @@ class CatalogBuilder:
                 rows.setdefault(imdb, card)
             if len(rows) >= limit:
                 break
-        return list(rows.values()), 'TMDB cast credits; top five billing; unrated upcoming titles exempt from rating floor' if mode == 'coming' else 'TMDB cast credits; top five billing; rating at least 6.0'
+        reason = 'TMDB cast credits; top five billing; rating at least 6.0'
+        if mode == 'coming':
+            reason = 'TMDB cast credits; top five billing; unrated upcoming titles exempt from rating floor'
+        elif mode == 'best':
+            reason += '; non-documentary features at least 60 minutes; at least 500 TMDB votes; sorted by rating'
+        return list(rows.values()), reason

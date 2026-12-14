@@ -9,10 +9,10 @@ import generate as g
 
 TODAY = date(2026, 12, 14)
 
-def title(ident, kind='movie', day='2025-01-01', rating=7, genres=(18,), order=0, imdb=None, votes=100):
+def title(ident, kind='movie', day='2025-01-01', rating=7, genres=(18,), order=0, imdb=None, votes=1000, runtime=100):
     return {'id': ident, 'media_type': kind, 'title': str(ident), 'name': str(ident),
             'release_date' if kind == 'movie' else 'first_air_date': day,
-            'vote_average': rating, 'vote_count': votes, 'genre_ids': list(genres),
+            'vote_average': rating, 'vote_count': votes, 'genre_ids': list(genres), 'runtime': runtime,
             'credits': {'cast': [{'id': 1, 'order': order}]},
             'external_ids': {'imdb_id': imdb or 'tt' + str(ident)}}
 
@@ -74,3 +74,11 @@ class FavoriteActorsTests(unittest.TestCase):
             return {'results': []}
         with self.assertRaises(ValueError):
             f.resolve_people(wrong, ['Brad Pitt'], use_external_ids=True)
+
+    def test_best_excludes_documentaries_low_vote_titles_and_shorts(self):
+        self.assertFalse(f.eligible('movie', title(1, genres=(99,), rating=10), TODAY, 'best', 6))
+        self.assertFalse(f.eligible('movie', title(2, genres=(18, 99), rating=10), TODAY, 'best', 6))
+        self.assertFalse(f.eligible('movie', title(3, rating=10, votes=499), TODAY, 'best', 6))
+        self.assertFalse(f.eligible('movie', title(4, rating=10, runtime=20), TODAY, 'best', 6))
+        self.assertTrue(f.eligible('movie', title(5, rating=8, votes=500, runtime=60), TODAY, 'best', 6))
+        self.assertTrue(f.eligible('movie', title(6, genres=(99,), rating=8), TODAY, 'new', 6))

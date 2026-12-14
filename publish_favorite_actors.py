@@ -10,8 +10,8 @@ import favorite_actors as f
 import generate as g
 
 ADDON_ID = 'com.mynuvio.favoriteactors'
-VERSION = '1.0.1'
-ROW_LIMIT = 50
+VERSION = '1.0.2'
+ROW_LIMIT = 100
 REQUIRED = {s['id'] for s in f.DEFINITIONS if s['sort'] != 'coming'}
 
 def build(out, builder, limit=ROW_LIMIT):

@@ -34,7 +34,7 @@ class IndependentFavoriteTests(unittest.TestCase):
                 p.build(t, Empty())
             self.assertFalse((Path(t) / 'manifest.json').exists())
 
-    def test_default_limit_is_fifty_for_every_row(self):
+    def test_default_limit_is_one_hundred_for_every_row(self):
         class Recording(MockBuilder):
             calls = []
             def row(self, spec, limit):
@@ -43,4 +43,4 @@ class IndependentFavoriteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             builder = Recording()
             p.build(t, builder)
-            self.assertEqual(builder.calls, [50] * len(f.DEFINITIONS))
+            self.assertEqual(builder.calls, [100] * len(f.DEFINITIONS))
