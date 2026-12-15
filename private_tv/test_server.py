@@ -1,6 +1,27 @@
 import unittest
 from private_tv.server import config, route, merge_existing
 class PrivateTVTests(unittest.TestCase):
+    def test_classic_movie_selector_is_independent(self):
+        key = "x" * 40
+        channels = [{"name": name, "url": "https://example.org/" + str(i) + ".m3u8"}
+                    for i, name in enumerate(["SBC", "CBS News 24/7", "ATV", "MBC Masr"])]
+        def read(endpoint):
+            return route("/" + key + "/" + endpoint, key, channels, {}, "https://example.org")
+        original = read("manifest.json")[1]
+        classic = read("classic/manifest.json")[1]
+        self.assertEqual(original["types"], ["tv"])
+        self.assertNotEqual(original["id"], classic["id"])
+        self.assertEqual(classic["types"], ["movie"])
+        self.assertEqual(len(classic["catalogs"]), 1)
+        item = read("classic/catalog/movie/classic-live.json")[1]["metas"]
+        self.assertEqual(len(item), 1)
+        self.assertEqual(item[0]["type"], "movie")
+        self.assertEqual(read("classic/meta/movie/n1classic%3Atv.json")[1]["meta"], item[0])
+        self.assertCountEqual(read("classic/stream/movie/n1classic%3Atv.json")[1]["streams"], channels[:2])
+        self.assertCountEqual(read("stream/tv/n1private:tv.json")[1]["streams"], channels)
+        self.assertEqual(route("/wrong/classic/manifest.json", key, channels)[0], 404)
+        self.assertEqual(read("classic/catalog/tv/private-live.json")[0], 404)
+
     def test_fail_closed(self):
         self.assertEqual(config({}), ("", []))
         self.assertEqual(route("/manifest.json", "", [])[0], 404)
