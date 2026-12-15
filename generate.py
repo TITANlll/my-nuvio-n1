@@ -61,7 +61,7 @@ CACHE = {}
 TMDB_MAX_DISCOVER_PAGES = 500
 TMDB_REQUEST_INTERVAL = 1 / 10
 SMART_REFRESH = (SmartRefresh(os.environ['N1_REFRESH_STATE'],
-                              os.getenv('TMDB_DAILY_BUDGET', '5000'),
+                              os.getenv('TMDB_DAILY_BUDGET', '0'),
                               os.getenv('TMDB_REQUESTS_PER_SECOND', '10'))
                  if os.getenv('N1_REFRESH_STATE') else None)
 if SMART_REFRESH:
@@ -69,7 +69,7 @@ if SMART_REFRESH:
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.32'
+ADDON_VERSION = '1.10.33'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100

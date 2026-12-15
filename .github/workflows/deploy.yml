@@ -38,7 +38,7 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     outputs:
       pages_artifact: ${{ steps.artifact_name.outputs.name }}
     permissions:
@@ -47,7 +47,7 @@ jobs:
       actions: read
     env:
       N1_REFRESH_STATE: ${{ github.workspace }}/.n1-refresh
-      TMDB_DAILY_BUDGET: '5000'
+      TMDB_DAILY_BUDGET: '0'
       TMDB_REQUESTS_PER_SECOND: '10'
     steps:
       - uses: actions/checkout@v4
