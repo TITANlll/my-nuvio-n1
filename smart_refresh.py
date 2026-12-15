@@ -23,12 +23,13 @@ class AuthenticationFailed(RuntimeError):
     pass
 
 class SmartRefresh:
-    def __init__(self, root, budget=0, rate=10):
+    def __init__(self, root, budget=0, rate=0):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
         self.budget = int(budget)
         self.rate = float(rate)
-        if self.budget < 0 or not 0 < self.rate <= 10:
+        self.configured_rate = self.rate
+        if self.budget < 0 or self.rate < 0:
             raise ValueError("Invalid TMDB request limits")
         self.db = sqlite3.connect(self.root / "tmdb.sqlite3", check_same_thread=False)
         self.db.executescript("""
@@ -70,6 +71,7 @@ class SmartRefresh:
             metrics = dict(self.db.execute("SELECT metric,count FROM usage WHERE day=?",
                                            (self.day(),)).fetchall())
         return {"date_saudi": self.day(), "budget": self.budget or None,
+                "configured_rate": self.configured_rate or None,
                 "requests": metrics.get("requests", 0),
                 "remaining": max(0, self.budget - metrics.get("requests", 0)) if self.budget else None,
                 "cache_hits": metrics.get("cache_hits", 0),
@@ -103,7 +105,7 @@ class SmartRefresh:
                 day = self.day()
                 self._bump("requests", day)
                 self._bump("endpoint:" + endpoint, day)
-            self.next_request = time.monotonic() + 1 / self.rate
+            self.next_request = time.monotonic() + (1 / self.rate if self.rate else 0)
             return day
 
     def _result(self, metric, day):
@@ -122,7 +124,8 @@ class SmartRefresh:
                 except (ValueError, TypeError, OverflowError):
                     pass
         with self.pacer:
-            self.rate = max(1., self.rate / 2)
+            if self.rate:
+                self.rate = max(1., self.rate / 2)
             self.blocked_until = max(self.blocked_until, time.monotonic() + delay)
         # Do not wait out very long upstream limits in a scheduled build.
         if delay > 60:
@@ -269,7 +272,7 @@ if __name__ == "__main__":
         snapshot(root,sys.argv[2])
     else:
         state=SmartRefresh(root,os.getenv("TMDB_DAILY_BUDGET","0"),
-                           os.getenv("TMDB_REQUESTS_PER_SECOND","10"))
+                           os.getenv("TMDB_REQUESTS_PER_SECOND","0"))
         report=json.dumps(state.report(),indent=2)
         print(report)
         if os.getenv("GITHUB_STEP_SUMMARY"):

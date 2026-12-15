@@ -48,7 +48,7 @@ jobs:
     env:
       N1_REFRESH_STATE: ${{ github.workspace }}/.n1-refresh
       TMDB_DAILY_BUDGET: '0'
-      TMDB_REQUESTS_PER_SECOND: '10'
+      TMDB_REQUESTS_PER_SECOND: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
