@@ -23,12 +23,12 @@ class AuthenticationFailed(RuntimeError):
     pass
 
 class SmartRefresh:
-    def __init__(self, root, budget=5000, rate=10):
+    def __init__(self, root, budget=0, rate=10):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
         self.budget = int(budget)
         self.rate = float(rate)
-        if self.budget < 1 or not 0 < self.rate <= 10:
+        if self.budget < 0 or not 0 < self.rate <= 10:
             raise ValueError("Invalid TMDB request limits")
         self.db = sqlite3.connect(self.root / "tmdb.sqlite3", check_same_thread=False)
         self.db.executescript("""
@@ -63,15 +63,15 @@ class SmartRefresh:
 
     def remaining(self):
         with self.lock:
-            return max(0, self.budget - self._count("requests"))
+            return max(0, self.budget - self._count("requests")) if self.budget else None
 
     def report(self):
         with self.lock:
             metrics = dict(self.db.execute("SELECT metric,count FROM usage WHERE day=?",
                                            (self.day(),)).fetchall())
-        return {"date_saudi": self.day(), "budget": self.budget,
+        return {"date_saudi": self.day(), "budget": self.budget or None,
                 "requests": metrics.get("requests", 0),
-                "remaining": max(0, self.budget - metrics.get("requests", 0)),
+                "remaining": max(0, self.budget - metrics.get("requests", 0)) if self.budget else None,
                 "cache_hits": metrics.get("cache_hits", 0),
                 "http_429": metrics.get("http_429", 0),
                 "metrics": metrics}
@@ -98,7 +98,7 @@ class SmartRefresh:
             with self.lock, self.db:
                 if self.auth_failed:
                     raise AuthenticationFailed("TMDB authentication rejected")
-                if self._count("requests") >= self.budget:
+                if self.budget and self._count("requests") >= self.budget:
                     raise BudgetExceeded("Daily TMDB request budget reached")
                 day = self.day()
                 self._bump("requests", day)
@@ -268,7 +268,7 @@ if __name__ == "__main__":
     if len(sys.argv)>1 and sys.argv[1]=="snapshot":
         snapshot(root,sys.argv[2])
     else:
-        state=SmartRefresh(root,os.getenv("TMDB_DAILY_BUDGET","5000"),
+        state=SmartRefresh(root,os.getenv("TMDB_DAILY_BUDGET","0"),
                            os.getenv("TMDB_REQUESTS_PER_SECOND","10"))
         report=json.dumps(state.report(),indent=2)
         print(report)

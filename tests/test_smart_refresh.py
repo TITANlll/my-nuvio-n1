@@ -26,6 +26,18 @@ class SmartRefreshTests(unittest.TestCase):
             s.close()
             self.assertNotIn(b'private-secret',(Path(tmp)/'tmdb.sqlite3').read_bytes())
 
+    def test_zero_budget_disables_daily_cap_but_counts_requests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s=SmartRefresh(tmp,budget=0,rate=10)
+            fetch=Mock(return_value=b'{"id":1}')
+            with s.lock, s.db:
+                s.db.execute("INSERT INTO usage VALUES(?,?,?)",(s.day(),"requests",5000))
+            s.request('/movie/1',{},fetch)
+            self.assertEqual(s.report()['requests'],5001)
+            self.assertIsNone(s.report()['budget'])
+            self.assertIsNone(s.remaining())
+            s.close()
+
     def test_authentication_error_stops_new_requests(self):
         with tempfile.TemporaryDirectory() as tmp:
             s=SmartRefresh(tmp,rate=10)
