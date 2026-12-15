@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from collections import defaultdict
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from smart_refresh import SmartRefresh, BudgetExceeded, AuthenticationFailed, retain_genre
 
@@ -36,6 +36,32 @@ class SmartRefreshTests(unittest.TestCase):
             self.assertEqual(s.report()['requests'],5001)
             self.assertIsNone(s.report()['budget'])
             self.assertIsNone(s.remaining())
+            s.close()
+
+    def test_no_custom_rate_or_daily_cap_by_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s=SmartRefresh(tmp)
+            fetch=Mock(return_value=b'{"id":1}')
+            with patch('smart_refresh.time.sleep') as sleep:
+                for i in range(15):
+                    s.request('/movie/'+str(i),{},fetch)
+                sleep.assert_not_called()
+            self.assertEqual(s.report()['requests'],15)
+            self.assertIsNone(s.report()['configured_rate'])
+            self.assertIsNone(s.report()['budget'])
+            self.assertEqual(fetch.call_count,15)
+            s.close()
+
+    def test_unthrottled_mode_still_obeys_429_retry_after(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s=SmartRefresh(tmp)
+            fetch=Mock(side_effect=[HTTPError('https://example.org',429,'limit',{'Retry-After':'2'},None), b'{"id":1}'])
+            with patch('smart_refresh.time.sleep') as sleep:
+                self.assertEqual(s.request('/movie/1',{},fetch),{'id':1})
+                self.assertGreater(sleep.call_args.args[0],1)
+            self.assertEqual(s.report()['requests'],2)
+            self.assertEqual(s.report()['http_429'],1)
+            self.assertEqual(s.rate,0)
             s.close()
 
     def test_authentication_error_stops_new_requests(self):

@@ -24,7 +24,6 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta, datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from threading import Lock
 from urllib.parse import urlencode, quote
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -59,17 +58,14 @@ VERIFIED = json.loads((ROOT / 'data' / 'verified.json').read_text())
 BETTERPOSTERS_PATTERN = os.getenv('BETTERPOSTERS_POSTER_PATTERN','').strip()
 CACHE = {}
 TMDB_MAX_DISCOVER_PAGES = 500
-TMDB_REQUEST_INTERVAL = 1 / 10
 SMART_REFRESH = (SmartRefresh(os.environ['N1_REFRESH_STATE'],
                               os.getenv('TMDB_DAILY_BUDGET', '0'),
-                              os.getenv('TMDB_REQUESTS_PER_SECOND', '10'))
+                              os.getenv('TMDB_REQUESTS_PER_SECOND', '0'))
                  if os.getenv('N1_REFRESH_STATE') else None)
 if SMART_REFRESH:
     atexit.register(SMART_REFRESH.close)
-TMDB_REQUEST_LOCK = Lock()
-tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.33'
+ADDON_VERSION = '1.10.34'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -174,7 +170,6 @@ def fetch(url, *, headers=None, retries=3, timeout=40):
 
 
 def tmdb(path, params=None, *, cache=True):
-    global tmdb_next_request
     if not (API_KEY or TOKEN):
         raise RuntimeError('TMDB_API_KEY or TMDB_BEARER_TOKEN is required')
     query = {'language':'en-US', **(params or {})}
@@ -186,11 +181,6 @@ def tmdb(path, params=None, *, cache=True):
         return SMART_REFRESH.request(path, query, lambda: fetch(url, headers=headers, retries=1), deep=not cache)
     if cache and url in CACHE:
         return CACHE[url]
-    with TMDB_REQUEST_LOCK:
-        delay = tmdb_next_request - time.monotonic()
-        if delay > 0:
-            time.sleep(delay)
-        tmdb_next_request = time.monotonic() + TMDB_REQUEST_INTERVAL
     headers = {'Authorization':'Bearer ' + TOKEN} if TOKEN else {}
     value = json.loads(fetch(url, headers=headers))
     if cache:
