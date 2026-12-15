@@ -456,6 +456,42 @@ def _route(path, token, channels, hd=None, base=""):
     if len(parts) != 3 or not token or not hmac.compare_digest(parts[1].encode(), token.encode()):
         return 404, {"error": "Not found"}
     endpoint = unquote(parts[2])
+    # Separate movie-type installation; keep the existing TV-P manifest unchanged.
+    if endpoint.startswith("classic/"):
+        classic_endpoint = endpoint[len("classic/"):]
+        classic_item = "n1classic:tv"
+        classic_meta = {
+            "id": classic_item, "type": "movie", "name": "TV-P Classic",
+            "posterShape": "landscape",
+            "poster": base.rstrip("/") + "/artwork/live-tv-v1.png",
+            "description": "All live channels in one selectable list.",
+        }
+        if classic_endpoint == "manifest.json":
+            return 200, {
+                "id": "com.n1.private.live.classic", "version": "1.0.0",
+                "name": "TV-P Classic", "description": "Personal authorized TV feeds",
+                "types": ["movie"],
+                "resources": ["catalog", *[
+                    {"name": name, "types": ["movie"], "idPrefixes": ["n1classic:"]}
+                    for name in ("meta", "stream")
+                ]],
+                "catalogs": [{"type": "movie", "id": "classic-live", "name": "TV-P Classic", "showInHome": True}],
+            }
+        if classic_endpoint == "catalog/movie/classic-live.json":
+            return 200, {"metas": [classic_meta]}
+        if classic_endpoint == "meta/movie/" + classic_item + ".json":
+            return 200, {"meta": classic_meta}
+        if classic_endpoint == "stream/movie/" + classic_item + ".json":
+            status, payload = _route(f"/{token}/stream/tv/{ITEM}.json", token, channels, hd, base)
+            if status != 200:
+                return status, payload
+            def allowed(stream):
+                slug = hd_catalog.key(stream.get("name", ""))
+                return (slug not in {"atv", "kanald", "showturk", "startv", "showtv", "nowtv", "tv8", "cnnturk"}
+                        and not slug.startswith(("trt", "mbcmasr", "egypt", "rotanacinemaegypt"))
+                        and not any(word in slug for word in ("turkish", "turkiye", "egypt", "masr")))
+            return 200, {"streams": [s for s in payload["streams"] if allowed(s)]}
+        return 404, {"error": "Not found"}
     if endpoint.startswith("aloula/") and endpoint.endswith(".m3u8"):
         channel = endpoint[len("aloula/"):-len(".m3u8")]
         if channel in ALOULA:
