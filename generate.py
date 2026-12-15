@@ -18,6 +18,8 @@ import sys
 import time
 import unicodedata
 from collections import defaultdict
+import atexit
+from smart_refresh import SmartRefresh, BudgetExceeded, AuthenticationFailed, retain_genre
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta, datetime, timezone
 from functools import lru_cache
@@ -57,11 +59,17 @@ VERIFIED = json.loads((ROOT / 'data' / 'verified.json').read_text())
 BETTERPOSTERS_PATTERN = os.getenv('BETTERPOSTERS_POSTER_PATTERN','').strip()
 CACHE = {}
 TMDB_MAX_DISCOVER_PAGES = 500
-TMDB_REQUEST_INTERVAL = 1 / 25
+TMDB_REQUEST_INTERVAL = 1 / 10
+SMART_REFRESH = (SmartRefresh(os.environ['N1_REFRESH_STATE'],
+                              os.getenv('TMDB_DAILY_BUDGET', '5000'),
+                              os.getenv('TMDB_REQUESTS_PER_SECOND', '10'))
+                 if os.getenv('N1_REFRESH_STATE') else None)
+if SMART_REFRESH:
+    atexit.register(SMART_REFRESH.close)
 TMDB_REQUEST_LOCK = Lock()
 tmdb_next_request = 0.0
 WATCHMODE_ID_MAP_URL = 'https://api.watchmode.com/datasets/title_id_map.csv'
-ADDON_VERSION = '1.10.31'
+ADDON_VERSION = '1.10.32'
 BOX_OFFICE_ENABLED = os.getenv('BOX_OFFICE_ENABLED') == '1'
 TRAKT_CLIENT_ID = os.getenv('TRAKT_CLIENT_ID', '').strip()
 MDBLIST_AWARDS_LIMIT = 100
@@ -173,6 +181,9 @@ def tmdb(path, params=None, *, cache=True):
     if API_KEY:
         query['api_key'] = API_KEY
     url = 'https://api.themoviedb.org/3' + path + '?' + urlencode(query)
+    if SMART_REFRESH:
+        headers = {'Authorization':'Bearer ' + TOKEN} if TOKEN else {}
+        return SMART_REFRESH.request(path, query, lambda: fetch(url, headers=headers, retries=1), deep=not cache)
     if cache and url in CACHE:
         return CACHE[url]
     with TMDB_REQUEST_LOCK:
@@ -769,7 +780,13 @@ def fetch_browse_catalog(spec):
             return []
     kind = media_type(spec)
     path = '/discover/' + kind
-    params = spec['params']
+    params = dict(spec['params'])
+    if SMART_REFRESH:
+        # Stable weekly cutoff allows a partially warmed deep crawl to resume.
+        week_start = TODAY - timedelta(days=TODAY.weekday())
+        for date_key in ('primary_release_date.lte', 'first_air_date.lte'):
+            if date_key in params:
+                params[date_key] = str(week_start)
     first = tmdb(path, {**params, 'page': 1}, cache=False)
     if not first['results']:
         return []
@@ -1555,7 +1572,18 @@ def main(shahid=None):
             planned[first:first] = shahid
         stream_types = set()
         for spec in planned:
+            is_genre = bool(SMART_REFRESH and spec['group'] in BROWSE_GROUPS)
+            previous_details = set(detail_ids['movie']) if is_genre and spec['id'] == 'browse_genre_action_movie' else None
             try:
+                if is_genre:
+                    overdue = SMART_REFRESH.remaining() == 0
+                    retained = retain_genre(SMART_REFRESH.root/'previous', stage, spec, detail_ids, overdue=overdue)
+                    if retained:
+                        entry, record = retained
+                        active.append(entry)
+                        status.append(record)
+                        print('Retained genre:', spec['id'], record['refresh_state'], flush=True)
+                        continue
                 if spec['mode'] == 'shahid_public':
                     rows = []
                     for source in spec['cards']:
@@ -1662,6 +1690,20 @@ def main(shahid=None):
                                'entries':len(rows or []),'reason':reason})
                 print(f"{state:8} {spec['name']}: {len(rows or [])}",flush=True)
             except Exception as err:
+                if isinstance(err, BudgetExceeded) and is_genre:
+                    if previous_details is not None:
+                        for ident in detail_ids['movie'] - previous_details:
+                            (stage/'meta'/'movie'/(ident+'.json')).unlink(missing_ok=True)
+                        detail_ids['movie'].intersection_update(previous_details)
+                    retained = retain_genre(SMART_REFRESH.root/'previous', stage, spec, detail_ids, overdue=True)
+                    if retained:
+                        entry, record = retained
+                        active.append(entry)
+                        status.append(record)
+                        print('Budget deferred genre:', spec['id'], flush=True)
+                        continue
+                if isinstance(err, (BudgetExceeded, AuthenticationFailed)):
+                    raise SystemExit(str(err) + '; keeping previous published site') from None
                 if spec['mode'] == 'trakt_lifetime' and isinstance(err, (OSError, IncompleteRead, EOFError, ValueError)):
                     # Required source data failed: preserve the exact last published chart,
                     # including trailers, view counts and every generated poster.
@@ -1724,6 +1766,8 @@ def main(shahid=None):
         for x in planned:
             folders.setdefault(x['group'],[]).append(x['id'])
         write_json(stage/'grouping-plan.json',folders)
+        if SMART_REFRESH:
+            write_json(stage/'tmdb-usage.json', SMART_REFRESH.report())
         html='''<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Nuvio Build N1</title><style>body{font:16px system-ui;background:#10131a;color:#f6f6f9;max-width:800px;margin:auto;padding:24px}a{color:#9bd1ff}code{background:#262d39;padding:8px;border-radius:6px;display:block;overflow-wrap:anywhere}</style><h1>My Nuvio · Build N1</h1><p>Catalog-only addon. Stream and subtitle addons remain separate.</p><h2>Install URL</h2><code>'''+BASE+'''/manifest.json</code><p><a href="manifest.json">Open manifest</a> · <a href="status.json">See feed status and skipped catalogs</a> · <a href="grouping-plan.json">Grouping plan</a></p><p>Official Netflix weekly country charts where mapped; other feeds are labeled by source. Exclusive claims need verified evidence. Turkish discovery rows do not confirm Arabic subtitles or playback availability. TMDB attribution: This product uses the TMDB API but is not endorsed or certified by TMDB.</p></html>'''
         html = html.replace('</html>', '<p>IMDb and TMDB ID crosswalk by <a href="https://www.watchmode.com/">Watchmode</a>.</p></html>')
         (stage/'index.html').write_text(html,encoding='utf-8')
