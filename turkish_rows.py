@@ -9,6 +9,7 @@ import unicodedata
 WEEKLY_URL = 'https://turkish.vartolo.net/weekly-recap/'
 # Original Turkish launch trailers and previews from official channels, keyed by series.
 OFFICIAL_PROMOS = {
+    'tt50355411': 'I9E8WdVmK2I',  # GUNESLI GUNLER
     'tt38647499': 'QwbAv4zQoX8',  # TASACAK BU DENIZ
     'tt39222526': '4LYAsBmy5Ck',  # YERALTI
     'tt34063491': 'MX45E-lE1yY',  # UZAK SEHIR
